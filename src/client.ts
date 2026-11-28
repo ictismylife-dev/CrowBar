@@ -18,6 +18,16 @@ export function validateConnection(config: ConnectionConfig): string | null {
   return null;
 }
 
+function readDeploymentConnection(): { config: ConnectionConfig | null; error: string } {
+  const authUrl = import.meta.env.VITE_NEON_AUTH_URL?.trim();
+  const dataApiUrl = import.meta.env.VITE_NEON_DATA_API_URL?.trim();
+  if (!authUrl && !dataApiUrl) return { config: null, error: '' };
+  if (!authUrl || !dataApiUrl) return { config: null, error: 'Both deployment service URLs must be configured.' };
+  const config = { authUrl, dataApiUrl };
+  const error = validateConnection(config);
+  return { config: error ? null : config, error: error ?? '' };
+}
+
 function readConnection(): { config: ConnectionConfig | null; error: string } {
   try {
     const saved = localStorage.getItem(configKey);
@@ -36,19 +46,19 @@ function readConnection(): { config: ConnectionConfig | null; error: string } {
     return { config: null, error: `Unable to read the saved connection: ${cause instanceof Error ? cause.message : 'Browser storage is unavailable.'}` };
   }
 
-  const authUrl = import.meta.env.VITE_NEON_AUTH_URL?.trim();
-  const dataApiUrl = import.meta.env.VITE_NEON_DATA_API_URL?.trim();
-  if (!authUrl && !dataApiUrl) return { config: null, error: '' };
-  if (!authUrl || !dataApiUrl) return { config: null, error: 'Both deployment service URLs must be configured.' };
-  const config = { authUrl, dataApiUrl };
-  const error = validateConnection(config);
-  return { config: error ? null : config, error: error ?? '' };
+  return readDeploymentConnection();
 }
 
 export function saveConnection(config: ConnectionConfig): void {
   const error = validateConnection(config);
   if (error) throw new Error(error);
   localStorage.setItem(configKey, JSON.stringify(config));
+}
+
+export function useDeploymentConnection(): void {
+  const deployment = readDeploymentConnection();
+  if (!deployment.config) throw new Error(deployment.error || 'The deployment does not contain Neon service URLs yet.');
+  localStorage.removeItem(configKey);
 }
 
 const connection = readConnection();

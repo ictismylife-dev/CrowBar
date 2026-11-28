@@ -8,6 +8,7 @@ CrowBar is a mobile-first project-management hub that brings focused tools into 
 - Follow the connection wizard to configure Neon in this browser, then complete setup with an operator-authorized platform administrator and a workspace owner.
 - View projects and their statuses on the dashboard; workspace owners and editors can create projects.
 - Browse the app launcher. AlloCat is listed as a future module and is **not integrated**.
+- Use dark mode by default, or switch to light mode; the choice is saved in the current browser.
 - Use the responsive PWA shell and a recently saved, read-only dashboard snapshot when offline and a session can be restored.
 - Deploy the static frontend to GitHub Pages; Neon provides authentication and data services.
 
@@ -122,7 +123,7 @@ Requirements: Node.js 22.12 or newer and a Neon branch with Managed Better Auth 
 
 ### First-time setup
 
-1. If no deployment URLs are configured, follow the connection wizard to enable Neon Auth and the Data API, configure the site's origin as a trusted domain, apply the downloadable migrations, and enter the two public HTTPS service URLs. Migrations must be run manually in the Neon SQL editor or using a trusted operator connection. The wizard cannot apply or verify them before sign-in.
+1. If no deployment URLs are configured, follow the connection wizard to enable Neon Auth and the Data API, configure the site's origin as a trusted domain, apply the downloadable migrations, and choose whether to save the two public HTTPS service URLs in this browser or configure them at build time. Migrations must be run manually in the Neon SQL editor or using a trusted operator connection. The wizard cannot apply or verify them before sign-in.
 2. Sign up or sign in with the intended administrator account. If Neon requires email verification, verify the email before signing in. The wizard shows the authenticated user ID and the SQL for the next step.
 3. Through a **trusted database operator connection**, verify that the displayed ID belongs to the intended account and insert it into the administrator table. Replace the placeholder with that exact ID as a safely quoted SQL string:
 
@@ -133,7 +134,7 @@ Requirements: Node.js 22.12 or newer and a Neon branch with Managed Better Auth 
    Never enter a database connection string or privileged credential in the browser or a `VITE_*` variable. The administrator cannot self-assign this role through the Data API.
 4. Select **Check authorization**, choose an existing workspace you own or create one, and select **Finish setup**. The completion operation requires both platform administrator authorization and owner membership, and can succeed only once. If a request fails, retry; an already-created workspace can be selected without creating another.
 
-The connection wizard saves the URLs in the current browser's local storage; it does not configure other browsers or publish a shared deployment. Browser-saved URLs override deployment URLs in that browser. Use **Change connection** on the sign-in or setup-error screen to correct them; clearing browser site data removes them. Saving the URLs does not test the services: sign-in and setup report connection or migration errors. Only enter trusted service URLs, as your sign-in credentials are sent to the configured Auth endpoint.
+The browser option saves URLs in the current browser's local storage; it does not configure other browsers or publish a shared deployment. Browser-saved URLs override deployment URLs in that browser. Use **Change connection** on the sign-in or setup-error screen to correct them, or choose **Configuration file or deployment** and **Use deployment configuration** to remove the override after valid deployment URLs are available. Clearing browser site data also removes it. Selecting URLs does not test the services: sign-in and setup report connection or migration errors. Only enter trusted service URLs, as your sign-in credentials are sent to the configured Auth endpoint.
 
 Platform administrator is an installation-setup role, not a workspace superuser. Workspace access remains governed by membership and RLS. Setup is a UI onboarding gate, not a replacement for database authorization: the existing workspace APIs and their RLS policies remain independently available to authenticated users. An operator can add or revoke setup administrators using a trusted database connection; no platform management UI is provided yet.
 
