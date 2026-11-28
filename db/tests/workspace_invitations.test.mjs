@@ -83,6 +83,35 @@ test('owner invitations require acceptance and enforce editor/viewer permissions
   }
 });
 
+test('users can own multiple workspaces and join another with a separate role', async () => {
+  const { db, workspaceId } = await setup();
+  const query = (sql, params = []) => db.query(sql, params);
+  try {
+    const secondOwned = (await query(`SELECT public.create_workspace('Second owned') AS id`)).rows[0].id;
+    await query(`INSERT INTO public.projects(workspace_id, name) VALUES ($1, 'Second project')`, [secondOwned]);
+    await db.exec(`SET request.jwt.claim.sub = 'other'`);
+    const shared = (await query(`SELECT public.create_workspace('Shared') AS id`)).rows[0].id;
+    await query(`INSERT INTO public.projects(workspace_id, name) VALUES ($1, 'Shared project')`, [shared]);
+    await query(`SELECT public.invite_workspace_user($1, 'owner', 'viewer')`, [shared]);
+    await db.exec(`SET request.jwt.claim.sub = 'owner'`);
+    const invitation = (await query(`SELECT * FROM public.list_my_workspace_invitations()`)).rows[0];
+    assert.equal(invitation.workspace_id, shared);
+    await query(`SELECT public.accept_workspace_invitation($1)`, [invitation.invitation_id]);
+    assert.deepEqual((await query(`SELECT workspace_id, role FROM public.workspace_members ORDER BY role, workspace_id`)).rows
+      .map((row) => [row.workspace_id, row.role]).sort(), [[workspaceId, 'owner'], [secondOwned, 'owner'], [shared, 'viewer']].sort());
+    assert.equal((await query(`SELECT id FROM public.workspaces`)).rows.length, 3);
+    assert.equal((await query(`SELECT name FROM public.projects WHERE workspace_id = $1`, [workspaceId])).rows[0].name, 'Private project');
+    assert.equal((await query(`SELECT name FROM public.projects WHERE workspace_id = $1`, [secondOwned])).rows[0].name, 'Second project');
+    assert.equal((await query(`SELECT name FROM public.projects WHERE workspace_id = $1`, [shared])).rows[0].name, 'Shared project');
+    await assert.rejects(() => query(`INSERT INTO public.projects(workspace_id, name) VALUES ($1, 'Denied')`, [shared]), /row-level security/);
+    await db.exec(`SET request.jwt.claim.sub = 'editor'`);
+    assert.deepEqual((await query(`SELECT * FROM public.workspaces`)).rows, []);
+    assert.deepEqual((await query(`SELECT * FROM public.projects`)).rows, []);
+  } finally {
+    await db.close();
+  }
+});
+
 test('expiration, cancellation, decline, and platform-admin separation are enforced', async () => {
   const { db, workspaceId } = await setup();
   const query = (sql, params = []) => db.query(sql, params);
