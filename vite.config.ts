@@ -12,8 +12,8 @@ export default defineConfig({
         name: 'CrowBar',
         short_name: 'CrowBar',
         description: 'Project tools together in one workspace.',
-        theme_color: '#171718',
-        background_color: '#171718',
+        theme_color: '#131a24',
+        background_color: '#131a24',
         display: 'standalone',
         start_url: './',
         icons: [
