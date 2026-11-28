@@ -154,7 +154,7 @@ Owners can list members, change editor/read-only roles, and remove non-owner mem
 
 ### Workspace apps
 
-An owner can add available apps to each workspace from **Apps**; editors and viewers can open enabled apps according to their workspace role. Removing an app disables it for that workspace but preserves its module-owned data for later re-enablement. AlloCat's initial allocation view is available; WhyVern and CentIpede remain non-installable previews. The app-management database functions require the sixth migration and a Data API schema cache refresh.
+An owner can add available apps to each workspace from **AppShop**; editors and viewers can open enabled apps according to their workspace role. The dashboard lists the selected workspace's added apps as shortcuts to open them. Removing an app disables it for that workspace but preserves its module-owned data for later re-enablement. AlloCat's initial allocation view is available; WhyVern and CentIpede remain non-installable previews. The app-management database functions require the sixth migration and a Data API schema cache refresh.
 
 Future apps must implement their own workspace-scoped storage, server-side authorization and role checks as described in the [app integration guide](./src/apps/README.md). The module registry and browser workspace selection do not themselves isolate app data. An app's disabled state must also be enforced in its own database policies and functions; no future app is automatically secured by the backbone.
 
@@ -166,7 +166,7 @@ On an existing installation, test and apply the seventh migration, then refresh 
 
 ### AlloCat monthly allocations
 
-After applying the ninth migration, an owner can add AlloCat in **Apps**. Open it, select a planning year, and assign an active workspace person to a workspace project for a month. Set the percentage and commitment status (unknown, planned, or confirmed). Owners and editors can save; viewers can only read. Select a matrix cell to edit it; assigning 0% clears its percentage but keeps the month and status. Per-project percentages can be 0–100 for a person and 0–1,000,000 for a placeholder, matching the standalone allocation editor. The sum across projects is not capped.
+After applying the ninth migration, an owner can add AlloCat in **AppShop**. Open it, select a planning year, and assign an active workspace person to a workspace project for a month. Set the percentage and commitment status (unknown, planned, or confirmed). Owners and editors can save; viewers can only read. Select a matrix cell to edit it; assigning 0% clears its percentage but keeps the month and status. Per-project percentages can be 0–100 for a person and 0–1,000,000 for a placeholder, matching the standalone allocation editor. The sum across projects is not capped.
 
 AlloCat's planning year and view controls appear in its tool-specific bar below the CrowBar header. The default **By client and project** view groups projects and their staff, displays monthly totals and FTE, and supports expanding projects, changing client sort order and choosing visible months. Projects without clients appear under **No client**, and unassigned active projects remain visible. Average FTE always covers the full year, even when months are hidden. The previous allocation table is available under **By person**. Project notes are shown read-only and can be edited in workspace Settings.
 

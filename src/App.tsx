@@ -7,7 +7,7 @@ import { ConnectionWizard } from './ConnectionWizard';
 import { SetupWizard } from './SetupWizard';
 import { PlatformConsole } from './PlatformConsole';
 import { WorkspaceInvitations, WorkspaceMembers } from './WorkspaceAccess';
-import { WorkspaceApps } from './WorkspaceApps';
+import { WorkspaceApps, WorkspaceDashboardApps } from './WorkspaceApps';
 import { WorkspaceSettings } from './WorkspaceSettings';
 import { WorkspaceDirectory } from './WorkspaceDirectory';
 import { WorkspaceTransferPanel } from './WorkspaceTransfer';
@@ -198,6 +198,7 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
   const [showWorkspaceForm, setShowWorkspaceForm] = useState(false);
   const [showProjectForm, setShowProjectForm] = useState(false);
   const [activeView, setActiveView] = useState<'projects' | 'apps' | 'settings'>('projects');
+  const [openedAppId, setOpenedAppId] = useState<string | null>(null);
   const [toolToolbarSlot, setToolToolbarSlot] = useState<HTMLDivElement | null>(null);
   const [directoryVersion, setDirectoryVersion] = useState(0);
   const workspaceLoadId = useRef(0);
@@ -225,6 +226,16 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
     setShowWorkspaceForm(true);
   }
 
+  function openAppShop() {
+    setOpenedAppId(null);
+    setActiveView('apps');
+  }
+
+  function openWorkspaceApp(appId: string) {
+    setOpenedAppId(appId);
+    setActiveView('apps');
+  }
+
   function selectWorkspace(id: string) {
     const next = workspaces.find((workspace) => workspace.id === id);
     if (!next) return;
@@ -237,6 +248,7 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
     if (!neon) return;
     const loadId = ++workspaceLoadId.current;
     activeWorkspaceId.current = workspace.id;
+    setOpenedAppId(null);
     setError('');
     setActiveWorkspace(workspace);
     setWorkspaceRole(null);
@@ -538,7 +550,9 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
         <div className="nav-label">WORKSPACE</div>
         <nav aria-label="Main navigation" className="main-nav">
           <Button appearance="subtle" aria-current={activeView === 'projects' ? 'page' : undefined} className={activeView === 'projects' ? 'nav-item selected' : 'nav-item'} icon={<HomeRegular />} onClick={() => setActiveView('projects')} type="button">Dashboard</Button>
-          <Button appearance="subtle" aria-current={activeView === 'apps' ? 'page' : undefined} className={activeView === 'apps' ? 'nav-item selected' : 'nav-item'} icon={<AppsRegular />} onClick={() => setActiveView('apps')} type="button">Apps</Button>
+        </nav>
+        <nav aria-label="AppShop navigation" className="main-nav appshop-nav">
+          <Button appearance="subtle" aria-current={activeView === 'apps' ? 'page' : undefined} className={activeView === 'apps' ? 'nav-item selected' : 'nav-item'} icon={<AppsRegular />} onClick={openAppShop} type="button">AppShop</Button>
         </nav>
         <div className="sidebar-bottom">
           <span className="user-avatar">{user.email.slice(0, 1).toUpperCase()}</span>
@@ -550,7 +564,7 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
       <main className="main-content">
         <header className="topbar">
           <div className="mobile-brand"><Brand /></div>
-          <div className="breadcrumb">Workspace <span>/</span> {activeView === 'projects' ? 'Dashboard' : activeView === 'apps' ? 'Apps' : 'Settings'}</div>
+          <div className="breadcrumb">Workspace <span>/</span> {activeView === 'projects' ? 'Dashboard' : activeView === 'apps' ? 'AppShop' : 'Settings'}</div>
           <div className="topbar-actions">
             <Button appearance="subtle" aria-label="Sign out" className="mobile-signout" icon={<SignOutRegular />} onClick={() => void signOut()} type="button" />
           </div>
@@ -593,7 +607,9 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
               <div className="overview-card"><span>PROJECTS</span><strong>{projects.length}</strong><small>Current workspace projects</small></div>
               <div className="overview-card"><span>ACTIVE</span><strong>{projects.filter((project) => project.status === 'active').length}</strong><small>Projects in progress</small></div>
             </div>}
-            {!showWorkspaceForm && <div className="dashboard-section-heading"><h2>Projects</h2><Button appearance="subtle" onClick={() => setActiveView('apps')} type="button">Explore apps →</Button></div>}
+            {activeWorkspace && workspaceRole && !showWorkspaceForm && <WorkspaceDashboardApps key={activeWorkspace.id}
+              workspaceId={activeWorkspace.id} onOpen={openWorkspaceApp} onShop={openAppShop} />}
+            {!showWorkspaceForm && <div className="dashboard-section-heading"><h2>Projects</h2></div>}
             {showWorkspaceForm ? (
               <form className="create-card" onSubmit={createWorkspace}>
                 <div>
@@ -676,12 +692,14 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
             <div className="page-heading">
               <div>
                 <p className="eyebrow">YOUR TOOLKIT</p>
-                <h1>Apps</h1>
+                <h1>AppShop</h1>
                 <p className="muted">Focused tools that work together around your projects.</p>
               </div>
             </div>
             <WorkspaceApps
               key={activeWorkspace?.id ?? 'no-workspace'}
+              openedId={openedAppId}
+              setOpenedId={setOpenedAppId}
               toolbarSlot={toolToolbarSlot}
               workspace={activeWorkspace && workspaceRole ? { ...activeWorkspace, role: workspaceRole } : null}
             />
@@ -734,7 +752,7 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
 
       <nav aria-label="Mobile navigation" className="mobile-nav">
         <Button appearance="subtle" aria-current={activeView === 'projects' ? 'page' : undefined} className={activeView === 'projects' ? 'mobile-nav-item selected' : 'mobile-nav-item'} icon={<HomeRegular />} onClick={() => setActiveView('projects')} type="button">Dashboard</Button>
-        <Button appearance="subtle" aria-current={activeView === 'apps' ? 'page' : undefined} className={activeView === 'apps' ? 'mobile-nav-item selected' : 'mobile-nav-item'} icon={<AppsRegular />} onClick={() => setActiveView('apps')} type="button">Apps</Button>
+        <Button appearance="subtle" aria-current={activeView === 'apps' ? 'page' : undefined} className={activeView === 'apps' ? 'mobile-nav-item selected' : 'mobile-nav-item'} icon={<AppsRegular />} onClick={openAppShop} type="button">AppShop</Button>
       </nav>
     </div>
   );
