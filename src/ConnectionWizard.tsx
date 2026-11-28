@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import coreMigration from '../db/migrations/0001_crowbar_core.sql?raw';
 import setupMigration from '../db/migrations/0002_installation_setup.sql?raw';
+import maintenanceMigration from '../db/migrations/0003_platform_maintenance.sql?raw';
 import { connectionConfig, connectionError, hasBrowserConnection, resetBrowserConnection, saveConnection, useDeploymentConnection } from './client';
 
 type Props = { onCancel?: () => void };
@@ -100,6 +101,7 @@ export function ConnectionWizard({ onCancel }: Props) {
             <ol className="setup-instructions">
               <li><a download="0001_crowbar_core.sql" href={`data:text/plain;charset=utf-8,${encodeURIComponent(coreMigration)}`}>Download core migration</a> and run it.</li>
               <li><a download="0002_installation_setup.sql" href={`data:text/plain;charset=utf-8,${encodeURIComponent(setupMigration)}`}>Download setup migration</a> and run it.</li>
+              <li><a download="0003_platform_maintenance.sql" href={`data:text/plain;charset=utf-8,${encodeURIComponent(maintenanceMigration)}`}>Download platform administration migration</a> and run it.</li>
               <li>In <strong>Postgres database → Data API</strong>, select <strong>Refresh schema cache</strong>.</li>
             </ol>
             <label className="setup-checkbox"><input checked={migrationsApplied} onChange={(event) => setMigrationsApplied(event.target.checked)} type="checkbox" /> The required migrations have been applied successfully.</label>
@@ -140,7 +142,7 @@ export function ConnectionWizard({ onCancel }: Props) {
                 <button className="button button-primary button-wide" onClick={connectDeployment} type="button">Use deployment configuration</button>
               </>
             )}
-            <p className="muted setup-followup">After sign-in, authorize the administrator and create or select an owner workspace. Saving or selecting URLs does not test the connection.</p>
+            <p className="muted setup-followup">After sign-in, authorize the platform administrator and finish setup. A separate user can create the first workspace. Saving or selecting URLs does not test the connection.</p>
           </>
         )}
         {error && step !== 2 && <p className="error-message setup-error" role="alert">{error}</p>}

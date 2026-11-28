@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { connectionConfig, neon } from './client';
+import { neon } from './client';
 import { ConnectionWizard } from './ConnectionWizard';
 import { SetupWizard } from './SetupWizard';
+import { PlatformConsole } from './PlatformConsole';
 
 type User = {
   id: string;
@@ -23,14 +24,6 @@ type Project = {
   status: ProjectStatus;
 };
 
-type DashboardCache = {
-  workspace: Workspace;
-  projects: Project[];
-  savedAt: string;
-};
-
-const cacheKey = (userId: string) => `crowbar:dashboard:${connectionConfig?.authUrl}:${connectionConfig?.dataApiUrl}:${userId}`;
-
 const projectStatuses: ProjectStatus[] = ['planned', 'active', 'on_hold', 'completed'];
 
 function isWorkspaceRole(value: unknown): value is WorkspaceRole {
@@ -51,45 +44,6 @@ function isProject(value: unknown): value is Project {
     'status' in value &&
     isProjectStatus(value.status)
   );
-}
-
-function readCache(userId: string): DashboardCache | null {
-  try {
-    const raw = localStorage.getItem(cacheKey(userId));
-    if (!raw) return null;
-    const value: unknown = JSON.parse(raw);
-    if (typeof value !== 'object' || value === null) return null;
-    if (!('workspace' in value) || !('projects' in value) || !('savedAt' in value)) return null;
-    const workspace = value.workspace;
-    if (
-      typeof workspace !== 'object' ||
-      workspace === null ||
-      !('id' in workspace) ||
-      typeof workspace.id !== 'string' ||
-      !('name' in workspace) ||
-      typeof workspace.name !== 'string' ||
-      !Array.isArray(value.projects) ||
-      !value.projects.every(isProject) ||
-      typeof value.savedAt !== 'string'
-    ) return null;
-    return {
-      workspace: { id: workspace.id, name: workspace.name },
-      projects: value.projects,
-      savedAt: value.savedAt
-    };
-  } catch (cause) {
-    console.warn('Unable to read the cached CrowBar dashboard.', cause);
-    return null;
-  }
-}
-
-function writeCache(userId: string, cache: DashboardCache): string | null {
-  try {
-    localStorage.setItem(cacheKey(userId), JSON.stringify(cache));
-    return null;
-  } catch (cause) {
-    return cause instanceof Error ? cause.message : 'Browser storage is unavailable.';
-  }
 }
 
 function AuthPanel({ onAuthenticated, onChangeConnection }: { onAuthenticated: (user: User) => void; onChangeConnection: () => void }) {
@@ -203,10 +157,10 @@ function App() {
   const [activeWorkspace, setActiveWorkspace] = useState<Workspace | null>(null);
   const [workspaceRole, setWorkspaceRole] = useState<WorkspaceRole | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
-  const [offlineSnapshot, setOfflineSnapshot] = useState<DashboardCache | null>(null);
   const [loading, setLoading] = useState(true);
   const [setupState, setSetupState] = useState<'checking' | 'required' | 'complete' | 'error'>('checking');
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+  const [isMaintenanceAdmin, setIsMaintenanceAdmin] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [workspaceName, setWorkspaceName] = useState('');
@@ -217,11 +171,10 @@ function App() {
   const [activeView, setActiveView] = useState<'projects' | 'apps'>('projects');
   const workspaceLoadId = useRef(0);
 
-  const loadWorkspace = useCallback(async (workspace: Workspace, currentUser: User) => {
+  const loadWorkspace = useCallback(async (workspace: Workspace) => {
     if (!neon) return;
     const loadId = ++workspaceLoadId.current;
     setError('');
-    setOfflineSnapshot(null);
     setActiveWorkspace(workspace);
     setWorkspaceRole(null);
     setProjects([]);
@@ -246,28 +199,14 @@ function App() {
       const nextProjects = (projectsResult.data ?? []).filter(isProject);
       setWorkspaceRole(role);
       setProjects(nextProjects);
-      const snapshot: DashboardCache = {
-        workspace,
-        projects: nextProjects,
-        savedAt: new Date().toISOString()
-      };
-      const cacheError = writeCache(currentUser.id, snapshot);
-      if (cacheError) setError(`Dashboard loaded, but the offline copy could not be saved: ${cacheError}`);
     } catch (cause) {
       if (loadId !== workspaceLoadId.current) return;
-      const cached = readCache(currentUser.id);
-      if (!navigator.onLine && cached?.workspace.id === workspace.id) {
-        setProjects(cached.projects);
-        setWorkspaceRole(null);
-        setOfflineSnapshot(cached);
-      } else {
-        setProjects([]);
-        setError(cause instanceof Error ? cause.message : 'Unable to load this workspace.');
-      }
+      setProjects([]);
+      setError(cause instanceof Error ? cause.message : 'Unable to load this workspace.');
     }
   }, []);
 
-  const loadDashboard = useCallback(async (currentUser: User, preferredWorkspaceId?: string) => {
+  const loadDashboard = useCallback(async () => {
     if (!neon) return;
     setLoading(true);
     setSetupState('checking');
@@ -276,15 +215,23 @@ function App() {
       const setupResult = await neon.rpc('get_installation_status');
       if (setupResult.error) throw new Error(`Unable to check installation setup: ${setupResult.error.message}`);
       const status = setupResult.data?.[0];
-      if (!status || typeof status.setup_complete !== 'boolean' || typeof status.is_platform_admin !== 'boolean') {
+      if (!status || typeof status.setup_complete !== 'boolean' || typeof status.is_platform_admin !== 'boolean' || typeof status.is_maintenance_admin !== 'boolean') {
         throw new Error('Installation setup returned an invalid status. Check that all migrations have been applied.');
       }
       setIsPlatformAdmin(status.is_platform_admin);
+      setIsMaintenanceAdmin(status.is_maintenance_admin);
       if (!status.setup_complete) {
         setSetupState('required');
         return;
       }
       setSetupState('complete');
+      if (status.is_maintenance_admin) {
+        setWorkspaces([]);
+        setActiveWorkspace(null);
+        setWorkspaceRole(null);
+        setProjects([]);
+        return;
+      }
       const result = await neon
         .from('workspaces')
         .select('id,name')
@@ -303,23 +250,10 @@ function App() {
         setShowWorkspaceForm(true);
         return;
       }
-      const cached = readCache(currentUser.id);
-      const selected = rows.find((workspace) => workspace.id === preferredWorkspaceId)
-        ?? rows.find((workspace) => workspace.id === cached?.workspace.id) ?? rows[0];
-      await loadWorkspace(selected, currentUser);
+      await loadWorkspace(rows[0]);
     } catch (cause) {
-      const cached = readCache(currentUser.id);
-      if (!navigator.onLine && cached) {
-        setSetupState('complete');
-        setWorkspaces([cached.workspace]);
-        setActiveWorkspace(cached.workspace);
-        setWorkspaceRole(null);
-        setProjects(cached.projects);
-        setOfflineSnapshot(cached);
-      } else {
-        setSetupState('error');
-        setError(cause instanceof Error ? cause.message : 'Unable to load your workspaces.');
-      }
+      setSetupState('error');
+      setError(cause instanceof Error ? cause.message : 'Unable to load your workspaces.');
     } finally {
       setLoading(false);
     }
@@ -340,7 +274,7 @@ function App() {
         } else if (result.data?.user?.id && result.data.user.email) {
           const currentUser = { id: result.data.user.id, email: result.data.user.email };
           setUser(currentUser);
-          await loadDashboard(currentUser);
+          await loadDashboard();
         }
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : 'Unable to restore your session.');
@@ -364,15 +298,14 @@ function App() {
         setError(result.error.message || 'Unable to sign out.');
         return;
       }
-      localStorage.removeItem(cacheKey(user.id));
       setUser(null);
       setWorkspaces([]);
       setActiveWorkspace(null);
       setWorkspaceRole(null);
       setProjects([]);
-      setOfflineSnapshot(null);
       setSetupState('checking');
       setIsPlatformAdmin(false);
+      setIsMaintenanceAdmin(false);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to sign out.');
     }
@@ -392,7 +325,7 @@ function App() {
       setWorkspaces((current) => [...current, workspace]);
       setShowWorkspaceForm(false);
       setWorkspaceName('');
-      await loadWorkspace(workspace, user);
+      await loadWorkspace(workspace);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to create the workspace.');
     } finally {
@@ -402,7 +335,7 @@ function App() {
 
   async function createProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!neon || !user || !activeWorkspace || offlineSnapshot) return;
+    if (!neon || !user || !activeWorkspace) return;
     setBusy(true);
     setError('');
     try {
@@ -424,12 +357,6 @@ function App() {
         status: result.data.status
       }].sort((a, b) => a.name.localeCompare(b.name));
       setProjects(nextProjects);
-      const cacheError = writeCache(user.id, {
-        workspace: activeWorkspace,
-        projects: nextProjects,
-        savedAt: new Date().toISOString()
-      });
-      if (cacheError) setError(`Project created, but the offline copy could not be updated: ${cacheError}`);
       setProjectName('');
       setShowProjectForm(false);
     } catch (cause) {
@@ -451,7 +378,7 @@ function App() {
         {error && <div className="global-error" role="alert">{error}</div>}
         <AuthPanel onChangeConnection={() => setShowConnectionSetup(true)} onAuthenticated={(currentUser) => {
           setUser(currentUser);
-          void loadDashboard(currentUser);
+          void loadDashboard();
         }} />
       </>
     );
@@ -464,8 +391,8 @@ function App() {
           <Brand />
           <h1>Unable to check setup</h1>
           <p className="error-message" role="alert">{error}</p>
-          <p className="muted">Check the Neon connection and confirm both migrations have been applied.</p>
-          <button className="button button-primary" onClick={() => void loadDashboard(user)} type="button">Try again</button>{' '}
+          <p className="muted">Check the Neon connection and confirm all migrations have been applied.</p>
+          <button className="button button-primary" onClick={() => void loadDashboard()} type="button">Try again</button>{' '}
           <button className="text-button" onClick={() => void signOut()} type="button">Sign out</button>{' '}
           <button className="text-button" onClick={() => setShowConnectionSetup(true)} type="button">Change connection</button>
         </section>
@@ -474,7 +401,11 @@ function App() {
   }
 
   if (setupState === 'required') {
-    return <SetupWizard email={user.email} externalError={error} isAdmin={isPlatformAdmin} onRefresh={(workspaceId) => void loadDashboard(user, workspaceId)} onSignOut={() => void signOut()} userId={user.id} />;
+    return <SetupWizard email={user.email} externalError={error} isAdmin={isPlatformAdmin || isMaintenanceAdmin} isMaintenanceAdmin={isMaintenanceAdmin} onRefresh={() => void loadDashboard()} onSignOut={() => void signOut()} userId={user.id} />;
+  }
+
+  if (isMaintenanceAdmin) {
+    return <PlatformConsole email={user.email} onChangeConnection={() => setShowConnectionSetup(true)} onSignOut={() => void signOut()} userId={user.id} />;
   }
 
   return (
@@ -488,7 +419,7 @@ function App() {
             className="workspace-select"
             onChange={(event) => {
               const next = workspaces.find((workspace) => workspace.id === event.target.value);
-              if (next) void loadWorkspace(next, user);
+              if (next) void loadWorkspace(next);
             }}
             value={activeWorkspace?.id ?? ''}
           >
@@ -516,7 +447,6 @@ function App() {
           <div className="mobile-brand"><Brand /></div>
           <div className="breadcrumb">Workspace <span>/</span> {activeView === 'projects' ? 'Dashboard' : 'Apps'}</div>
           <div className="topbar-actions">
-            {offlineSnapshot && <span className="offline-pill">Offline snapshot</span>}
             <button className="icon-button mobile-signout" onClick={() => void signOut()} type="button">Sign out</button>
           </div>
         </header>
@@ -526,18 +456,17 @@ function App() {
             <label htmlFor="mobile-workspace">Workspace</label>
             <select id="mobile-workspace" onChange={(event) => {
               const next = workspaces.find((workspace) => workspace.id === event.target.value);
-              if (next) void loadWorkspace(next, user);
+              if (next) void loadWorkspace(next);
             }} value={activeWorkspace?.id ?? ''}>
               {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
             </select>
           </div>
         )}
         {error && <div className="inline-error" role="alert">{error}</div>}
-        {offlineSnapshot && (
-          <div className="offline-notice" role="status">
-            Showing saved, read-only data from {new Date(offlineSnapshot.savedAt).toLocaleString()}.
-          </div>
-        )}
+        <details className="account-details">
+          <summary>Account details</summary>
+          <p>Your user ID: <code>{user.id}</code></p>
+        </details>
 
         {activeView === 'projects' ? (
           <section className="page-section">
@@ -547,7 +476,7 @@ function App() {
                 <h1>Dashboard</h1>
                 <p className="muted">Your projects and tools, together in {activeWorkspace?.name ?? 'your workspace'}.</p>
               </div>
-              {activeWorkspace && !offlineSnapshot && (workspaceRole === 'owner' || workspaceRole === 'editor') && (
+              {activeWorkspace && (workspaceRole === 'owner' || workspaceRole === 'editor') && (
                 <button className="button button-primary" onClick={() => setShowProjectForm(true)} type="button">
                   <span aria-hidden="true">+</span> New project
                 </button>
@@ -581,7 +510,7 @@ function App() {
                 <div className="empty-icon">▦</div>
                 <h2>No projects yet</h2>
                 <p>Create the first project to start organizing this workspace.</p>
-                {!offlineSnapshot && (workspaceRole === 'owner' || workspaceRole === 'editor') && <button className="button button-primary" onClick={() => setShowProjectForm(true)} type="button">Create project</button>}
+                {(workspaceRole === 'owner' || workspaceRole === 'editor') && <button className="button button-primary" onClick={() => setShowProjectForm(true)} type="button">Create project</button>}
               </div>
             ) : (
               <div className="project-grid">
