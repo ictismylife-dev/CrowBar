@@ -1,5 +1,5 @@
 export type Person = { id: string; first_name: string; last_name: string; role: string; department: string; employment_type: string; max_capacity_percent: number; is_active: boolean; is_placeholder: boolean; archived_at: string | null };
-export type Project = { id: string; name: string; client_id: string | null; code: string; notes: string; archived_at: string | null };
+export type Project = { id: string; name: string; client_id: string | null; code: string; billable: boolean; notes: string; archived_at: string | null };
 export type Client = { id: string; name: string; industry: string; archived_at: string | null };
 export type Status = 'unknown' | 'planned' | 'confirmed';
 export type Allocation = { person_id: string; project_id: string; planning_year: number; month: number; percentage: number; status: Status };

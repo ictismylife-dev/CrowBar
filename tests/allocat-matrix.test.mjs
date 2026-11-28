@@ -9,12 +9,16 @@ const { buildAssignments, buildClientProjectGroups } = await import(`data:text/j
 const capacitySource = await readFile(new URL('../src/apps/allocat/capacity.ts', import.meta.url), 'utf8');
 const capacityCompiled = ts.transpileModule(capacitySource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const { personCapacity } = await import(`data:text/javascript,${encodeURIComponent(capacityCompiled)}`);
+const reportSource = await readFile(new URL('../src/apps/allocat/reportData.ts', import.meta.url), 'utf8');
+const reportCompiled = ts.transpileModule(reportSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
+  .replace("'./capacity'", `'data:text/javascript,${encodeURIComponent(capacityCompiled)}'`);
+const { buildReports } = await import(`data:text/javascript,${encodeURIComponent(reportCompiled)}`);
 
 const person = (id, name, active = true) => ({
   id, first_name: name, last_name: 'Person', role: 'Engineer', department: '', employment_type: 'Internal',
   max_capacity_percent: 100, is_active: active, is_placeholder: false, archived_at: null
 });
-const project = (id, name, client, archived = null) => ({ id, name, client_id: client, code: '', notes: '', archived_at: archived });
+const project = (id, name, client, archived = null) => ({ id, name, client_id: client, code: '', billable: true, notes: '', archived_at: archived });
 const allocation = (personId, projectId, month, percentage) => ({
   person_id: personId, project_id: projectId, planning_year: 2026, month, percentage, status: 'planned'
 });
@@ -70,4 +74,25 @@ test('capacity combines overlapping leave, caps reductions and subtracts booking
   assert.equal(placeholder.available[0], 1000000);
   assert.equal(placeholder.reduction[0], 0);
   assert.equal(placeholder.bench[0], 999945);
+});
+
+test('reports scope people and calculate utilization, effort, leave, bench and overtime', () => {
+  const alice = { ...person('1', 'Alice'), department: 'Engineering', max_capacity_percent: 80 };
+  const bob = { ...person('2', 'Bob'), department: 'Sales' };
+  const internalProject = { ...project('internal', 'Internal', null), billable: false };
+  const data = {
+    people: [alice, bob], clients: [{ id: 'a', name: 'Acme', industry: '', archived_at: null }],
+    projects: [project('billable', 'Customer', 'a'), internalProject],
+    allocations: [allocation('1', 'billable', 1, 50), allocation('1', 'internal', 1, 30), allocation('2', 'billable', 1, 100)],
+    leaves: [{ person_id: '1', start_month: 1, end_month: 1, impact_percent: 20 }]
+  };
+  const report = buildReports(data, [alice]);
+  assert.equal(report.departments[0].monthly[0].available, 60);
+  assert.equal(report.departments[0].monthly[0].booked, 80);
+  assert.ok(Math.abs(report.departments[0].monthly[0].utilization - 133.3333333333) < 0.00001);
+  assert.deepEqual(report.billable[0], { billable: 0.5, internal: 0.3, bench: 0, leave: 0.2 });
+  assert.equal(report.efforts.find((entry) => entry.project === 'Customer').client, 'Acme');
+  assert.equal(report.persons[0].overtimeMonths, 1);
+  assert.equal(report.persons[0].overtime, 0.2);
+  assert.equal(report.persons[0].bench, 8.8);
 });

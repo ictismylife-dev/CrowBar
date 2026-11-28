@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from 'react';
-import { Button } from '@fluentui/react-components';
+import { Button, Input, Select } from '@fluentui/react-components';
 import { buildClientProjectGroups, type Allocation, type Assignment, type Data } from './matrixData';
 
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -15,7 +15,15 @@ export function ClientProjectMatrix({ data, assignments, canEdit, busy, onEdit, 
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [descending, setDescending] = useState(false);
   const [visibleMonths, setVisibleMonths] = useState(() => months.map(() => true));
-  const groups = useMemo(() => buildClientProjectGroups(data, assignments, descending), [data, assignments, descending]);
+  const [search, setSearch] = useState('');
+  const [clientId, setClientId] = useState('');
+  const groups = useMemo(() => buildClientProjectGroups(data, assignments, descending).flatMap((group) => {
+    if (clientId && (group.client?.id ?? 'no-client') !== clientId) return [];
+    const term = search.trim().toLocaleLowerCase();
+    const projects = group.projects.filter(({ project }) => !term ||
+      `${group.client?.name ?? 'No client'} ${project.name} ${project.code}`.toLocaleLowerCase().includes(term));
+    return projects.length ? [{ ...group, projects }] : [];
+  }), [data, assignments, descending, clientId, search]);
   const visibleCount = visibleMonths.filter(Boolean).length;
 
   function toggleProject(id: string) {
@@ -28,6 +36,13 @@ export function ClientProjectMatrix({ data, assignments, canEdit, busy, onEdit, 
   }
 
   return <>
+    <div className="allocat-filter-bar">
+      <label>Search clients and projects<Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Client, project or code" /></label>
+      <label>Client<Select value={clientId} onChange={(event) => setClientId(event.target.value)}>
+        <option value="">All clients</option><option value="no-client">No client</option>
+        {data.clients.map((client) => <option key={client.id} value={client.id}>{client.name}{client.archived_at ? ' (archived)' : ''}</option>)}
+      </Select></label>
+    </div>
     <div className="allocat-matrix-controls">
       <Button appearance="subtle" onClick={() => setDescending((current) => !current)} type="button">
         Clients: {descending ? 'Z–A' : 'A–Z'}
@@ -43,7 +58,7 @@ export function ClientProjectMatrix({ data, assignments, canEdit, busy, onEdit, 
       </details>
     </div>
     <p className="muted">Project totals show assigned percentages and FTE. Annual FTE averages all 12 months.{canEdit && ' Select an individual month to edit its allocation and status.'}</p>
-    {groups.length === 0 ? <p>No projects in this workspace. Add a project in Settings to begin.</p> :
+    {groups.length === 0 ? <p>No projects match these filters. Add projects in Settings or adjust the filters.</p> :
       <div className="directory-table-scroll allocat-grid-scroll">
         <table className="directory-table allocat-table allocat-project-matrix">
           <thead><tr><th scope="col">Client &amp; project</th><th scope="col">Project notes</th>
