@@ -8,12 +8,13 @@ CrowBar is a mobile-first project-management hub that brings focused tools into 
 - Follow the connection wizard to configure Neon in this browser, then complete setup with an operator-authorized platform administrator. A separate user can create the first workspace.
 - Choose workspace-user or platform-admin sign-in. The platform console shows read-only user details and workspace names/IDs, checks the connection, and manages platform administrators without access to workspace contents.
 - View projects and their statuses on the dashboard; workspace owners and editors can create projects.
+- Workspace owners can invite existing users by ID, manage editor/read-only access, and cancel pending invitations. Invitees accept or decline in CrowBar.
 - Browse the app launcher. AlloCat is listed as a future module and is **not integrated**.
 - Use dark mode by default, or switch to light mode; the choice is saved in the current browser.
 - Use the responsive PWA shell. Dashboard data requires an online connection.
 - Deploy the static frontend to GitHub Pages; Neon provides authentication and data services.
 
-CrowBar is an early version. Workspace invitations and shared platform settings are not implemented, and Neon authentication, setup, and row-level security still need live integration testing before production use.
+CrowBar is an early version. Shared platform settings are not implemented, and Neon authentication, setup, and row-level security still need live integration testing before production use.
 
 ## Getting started
 
@@ -91,18 +92,18 @@ AlloCat's offline-editing behavior is intentionally undecided until integration 
 - **Authentication and ordinary app queries:** Neon Managed Better Auth with the Neon Data API and `@neon/neon-js`.
 - **Offline:** cache the PWA shell only; workspace data requires a connection.
 - **Dashboard:** show project name and status only. Do not infer completion percentages or health scores without agreed source data.
-- **Workspace roles:** Owner, Editor, and Viewer, enforced in PostgreSQL RLS. Defer invitations; the MVP can begin with an owner-created workspace.
+- **Workspace roles:** Owner, Editor, and Viewer, enforced in PostgreSQL RLS. Owners manage invitations and non-owner membership through authorized database functions.
 
 The browser may use the Neon Data API, but must never receive a database connection string or privileged database credentials. The Data API relies on PostgreSQL grants and RLS policies for access control; every exposed table must have reviewed, tested policies before it is reachable. CrowBar will keep workspace membership and any product-specific roles in explicit database tables and use those relationships in RLS policies.
 
-Neon's Managed Better Auth Organization plugin is currently beta. Do not make CrowBar's core workspace authorization depend on it; evaluate it separately for future invitations and organization UX. Authenticated identity is not proof of workspace membership.
+Neon's Managed Better Auth Organization plugin is currently beta. CrowBar's workspace authorization and invitations do not depend on it. Authenticated identity is not proof of workspace membership.
 
 ## Local development
 
 Requirements: Node.js 22.12 or newer and a Neon branch with Managed Better Auth and the Data API enabled.
 
 1. Create a Neon project/branch, enable Managed Better Auth and the Data API, and configure Neon Auth as the Data API JWT provider. Leave the Data API's broad **Grant public schema access** option unchecked; CrowBar's migrations manage its grants.
-2. Apply the migrations in order: [`0001_crowbar_core.sql`](./db/migrations/0001_crowbar_core.sql), [`0002_installation_setup.sql`](./db/migrations/0002_installation_setup.sql), [`0003_platform_maintenance.sql`](./db/migrations/0003_platform_maintenance.sql), and [`0004_platform_directory.sql`](./db/migrations/0004_platform_directory.sql). The operator applying the last migration must have read access to `neon_auth."user"`. The migrations enable RLS and grant only the operations needed by the UI. Do not rerun migrations already applied to the database. Refresh the Data API schema cache after applying them.
+2. Apply the migrations in order: [`0001_crowbar_core.sql`](./db/migrations/0001_crowbar_core.sql), [`0002_installation_setup.sql`](./db/migrations/0002_installation_setup.sql), [`0003_platform_maintenance.sql`](./db/migrations/0003_platform_maintenance.sql), [`0004_platform_directory.sql`](./db/migrations/0004_platform_directory.sql), and [`0005_workspace_invitations.sql`](./db/migrations/0005_workspace_invitations.sql). The operator applying the last two migrations must have read access to `neon_auth."user"` and the functions' owner must retain that access. The migrations enable RLS and grant only the operations needed by the UI. Do not rerun migrations already applied to the database. Refresh the Data API schema cache after applying them.
 3. Optionally copy `.env.example` to `.env.local` and set `VITE_NEON_AUTH_URL` and `VITE_NEON_DATA_API_URL` to the public endpoint URLs shown for the branch. Without them, the connection wizard asks for these URLs in the browser. These are service URLs, not a PostgreSQL connection string; never put database credentials or privileged keys in a `VITE_*` variable.
 4. Install dependencies and start the development server:
 
@@ -139,7 +140,13 @@ The browser option saves URLs in the current browser's local storage; it does no
 
 To start over with browser configuration, choose **Change connection** and **Reset browser connection**, then confirm. This removes only the browser-saved URLs and restarts the connection wizard; it does not delete database data, accounts, sessions, cached dashboards, or deployment settings. If the page reloads before you finish, deployment URLs are used when configured.
 
-The new Platform Administrator is a trusted maintenance role, not a workspace superuser. Choose **Platform admin** on the sign-in screen; both login choices use the same Neon Auth accounts, and an ordinary user cannot enter the console. Its separate console shows a read-only directory of account names, emails and IDs, plus workspace names and IDs, but not project or membership data. These metadata views are enforced by administrator-only database functions; apply the fourth migration and refresh the Data API schema cache on existing installations. The console also shows connection/setup status and allows administrators to grant or revoke the role by verified user ID. A user can find their ID under **Account details** after signing in. The initial grant requires a trusted database operator; administrators cannot remove their own role through the console. Workspace members cannot be granted the role, and administrators cannot create or join workspaces. RLS denies them direct access to workspace, membership, and project rows, including workspaces they previously created. Existing workspace owners retain their permissions; member invitation and management UI is not implemented.
+The new Platform Administrator is a trusted maintenance role, not a workspace superuser. Choose **Platform admin** on the sign-in screen; both login choices use the same Neon Auth accounts, and an ordinary user cannot enter the console. Its separate console shows a read-only directory of account names, emails and IDs, plus workspace names and IDs, but not project or membership data. These metadata views are enforced by administrator-only database functions; apply the fourth migration and refresh the Data API schema cache on existing installations. The console also shows connection/setup status and allows administrators to grant or revoke the role by verified user ID. A user can find their ID under **Account details** after signing in. The initial grant requires a trusted database operator; administrators cannot remove their own role through the console. Workspace members cannot be granted the role, and administrators cannot create or join workspaces. RLS denies them direct access to workspace, membership, and project rows, including workspaces they previously created.
+
+### Workspace invitations and access
+
+The recipient creates a CrowBar account, signs in as a workspace user, and shares the ID shown under **Account details** with the workspace owner. The owner selects the workspace and enters that ID under **Manage workspace access**, choosing Editor or Read only. The recipient can refresh **Workspace invitations** on the dashboard and accept or decline, even without an existing workspace. No email or invitation link is sent. Invitations expire seven days after creation; an owner can cancel one or invite the user again after expiration.
+
+Owners can list members, change editor/read-only roles, and remove non-owner members. Owners cannot transfer or remove ownership through this interface. A platform administrator cannot be invited or accept an invitation while holding that role. On an existing installation, apply the fifth migration and refresh the Data API schema cache before using these features. Test migrations on an isolated Neon branch before applying them to production.
 
 The console currently changes connection settings only for the current browser and does not provide shared platform configuration or continuous service monitoring. Deployment settings remain managed in the deployment environment. Setup is a UI onboarding gate, not a replacement for database authorization. An administrator with separate direct database or Neon Auth privileges may bypass CrowBar's restrictions; those privileges must be controlled independently. Future workspace-scoped tables and privileged functions must enforce and test the same separation.
 
@@ -164,7 +171,7 @@ The workflow derives the Pages base path from the repository name. Local develop
 - Validate the shared entity ownership matrix with future app requirements before adding shared tables or contracts.
 - Validate the project's status vocabulary and the RLS policies against separate workspaces and all three roles.
 - Live-test administrator bootstrap, setup RPC authorization, and workspace isolation against the configured Neon branch before launch.
-- Add member invitations after the initial workspace and authorization model is validated.
+- Live-test workspace invitations, role changes, removal, expiration, and administrator separation against Neon Auth and the Data API before launch.
 - Defer the full AlloCat audit, offline-behavior decision, and opt-in migration specification until integration is explicitly resumed.
 
 The first CrowBar data model stays small: a workspace, its members, and projects with name/status. AlloCat is only represented as a planned module in this first slice; its code, data, and workflows have not been migrated. CrowBar must not inherit AlloCat's current public-access policies or UI-only account model.
