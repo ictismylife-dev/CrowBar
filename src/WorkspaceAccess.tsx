@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Button, Card, Input, Select } from '@fluentui/react-components';
 import { neon } from './client';
 
 type InviteRole = 'editor' | 'viewer';
@@ -84,10 +85,10 @@ export function WorkspaceInvitations({ onAccepted }: { onAccepted: (workspaceId:
   }
 
   return (
-    <section className="access-panel" aria-labelledby="my-invitations-title">
+    <Card className="access-panel" aria-labelledby="my-invitations-title" role="region">
       <div className="dashboard-section-heading">
         <h2 id="my-invitations-title">Workspace invitations</h2>
-        <button className="text-button" disabled={busy} onClick={() => void load()} type="button">Refresh</button>
+        <Button appearance="subtle" disabled={busy} onClick={() => void load()} type="button">Refresh</Button>
       </div>
       {error && <p className="error-message" role="alert">{error}</p>}
       {invitations === null ? <p className="muted">{error ? 'Invitations are unavailable.' : 'Loading invitations...'}</p> : invitations.length === 0 ? <p className="muted">No pending invitations.</p> : (
@@ -97,14 +98,14 @@ export function WorkspaceInvitations({ onAccepted }: { onAccepted: (workspaceId:
               <strong>{invitation.workspace_name}</strong>
               <span>{roleLabel(invitation.role)} · Expires {expiration(invitation.expires_at)}</span>
               <div className="access-actions">
-                <button className="button button-primary" disabled={busy} onClick={() => void respond(invitation, true)} type="button">Accept</button>
-                <button className="button button-quiet" disabled={busy} onClick={() => void respond(invitation, false)} type="button">Decline</button>
+                <Button appearance="primary" disabled={busy} onClick={() => void respond(invitation, true)} type="button">Accept</Button>
+                <Button disabled={busy} onClick={() => void respond(invitation, false)} type="button">Decline</Button>
               </div>
             </li>
           ))}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -204,25 +205,25 @@ export function WorkspaceMembers({ workspaceId }: { workspaceId: string }) {
   }
 
   return (
-    <section className="access-panel" aria-labelledby="workspace-members-title">
+    <Card className="access-panel" aria-labelledby="workspace-members-title" role="region">
       <div className="dashboard-section-heading">
         <h2 id="workspace-members-title">Manage workspace access</h2>
-        <button className="text-button" disabled={busy} onClick={() => void refresh()} type="button">Refresh</button>
+        <Button appearance="subtle" disabled={busy} onClick={() => void refresh()} type="button">Refresh</Button>
       </div>
       <p className="muted">Invite an existing CrowBar user by their user ID. Invitations expire after seven days.</p>
       {error && <p className="error-message" role="alert">{error}</p>}
       {notice && <p className="muted" role="status">{notice}</p>}
       <form className="form-stack access-form" onSubmit={invite}>
         <label>User ID
-          <input onChange={(event) => setTargetId(event.target.value)} required value={targetId} />
+          <Input onChange={(event) => setTargetId(event.target.value)} required value={targetId} />
         </label>
         <label>Role
-          <select onChange={(event) => { if (isInviteRole(event.target.value)) setRole(event.target.value); }} value={role}>
+          <Select onChange={(event) => { if (isInviteRole(event.target.value)) setRole(event.target.value); }} value={role}>
             <option value="viewer">Read only</option>
             <option value="editor">Editor</option>
-          </select>
+          </Select>
         </label>
-        <button className="button button-primary" disabled={busy || !targetId.trim()} type="submit">Invite user</button>
+        <Button appearance="primary" disabled={busy || !targetId.trim()} type="submit">Invite user</Button>
       </form>
       <h3>Members</h3>
       {members === null ? <p className="muted">{error ? 'Members are unavailable.' : 'Loading members...'}</p> : (
@@ -232,11 +233,11 @@ export function WorkspaceMembers({ workspaceId }: { workspaceId: string }) {
               <code>{member.user_id}</code>
               {member.role === 'owner' ? <span>Owner</span> : (
                 <div className="access-actions">
-                  <select aria-label={`Role for ${member.user_id}`} disabled={busy} onChange={(event) => changeRole(member, event.target.value)} value={member.role}>
+                  <Select aria-label={`Role for ${member.user_id}`} disabled={busy} onChange={(event) => changeRole(member, event.target.value)} value={member.role}>
                     <option value="viewer">Read only</option>
                     <option value="editor">Editor</option>
-                  </select>
-                  <button className="button button-quiet" disabled={busy} onClick={() => removeMember(member)} type="button">Remove</button>
+                  </Select>
+                  <Button disabled={busy} onClick={() => removeMember(member)} type="button">Remove</Button>
                 </div>
               )}
             </li>
@@ -250,11 +251,11 @@ export function WorkspaceMembers({ workspaceId }: { workspaceId: string }) {
             <li key={invitation.invitation_id}>
               <code>{invitation.user_id}</code>
               <span>{roleLabel(invitation.role)} · Expires {expiration(invitation.expires_at)}</span>
-              <div className="access-actions"><button className="button button-quiet" disabled={busy} onClick={() => cancelInvitation(invitation)} type="button">Cancel invitation</button></div>
+              <div className="access-actions"><Button disabled={busy} onClick={() => cancelInvitation(invitation)} type="button">Cancel invitation</Button></div>
             </li>
           ))}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }

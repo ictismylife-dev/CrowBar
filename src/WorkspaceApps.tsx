@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Badge, Button, Card } from '@fluentui/react-components';
 import { neon } from './client';
 import { apps } from './apps';
 import type { AppWorkspace } from './apps/types';
@@ -72,7 +73,7 @@ export function WorkspaceApps({ workspace }: { workspace: AppWorkspace | null })
     const Component = opened.component;
     return (
       <>
-        <button className="text-button app-back" onClick={() => setOpenedId(null)} type="button">← Back to apps</button>
+        <Button appearance="subtle" className="app-back" onClick={() => setOpenedId(null)} type="button">← Back to apps</Button>
         <Component key={`${workspace.id}:${opened.id}`} workspace={workspace} />
       </>
     );
@@ -84,7 +85,7 @@ export function WorkspaceApps({ workspace }: { workspace: AppWorkspace | null })
       {workspace ? (
         <div className="dashboard-section-heading">
           <p className="muted">Apps for {workspace.name}. Removing an app preserves its data.</p>
-          <button className="text-button" disabled={busy} onClick={() => void refresh()} type="button">Refresh</button>
+          <Button appearance="subtle" disabled={busy} onClick={() => void refresh()} type="button">Refresh</Button>
         </div>
       ) : <p className="muted">Select or create a workspace to manage apps.</p>}
       {error && <p className="error-message app-list-error" role="alert">{error}</p>}
@@ -94,33 +95,33 @@ export function WorkspaceApps({ workspace }: { workspace: AppWorkspace | null })
         {apps.map((app) => {
           const enabled = installed?.includes(app.id) ?? false;
           return (
-            <article className="app-card" key={app.id}>
+            <Card className="app-card" key={app.id}>
               <div className="app-card-icon">{app.icon}</div>
               <div className="app-card-copy">
                 <div className="app-title-line">
                   <h2>{app.name}</h2>
-                  {app.status === 'planned' ? <span className="planned-pill">Future module</span> : enabled && <span className="status-badge status-active">Added</span>}
+                  {app.status === 'planned' ? <Badge appearance="tint" color="warning">Future module</Badge> : enabled && <Badge appearance="tint" color="success">Added</Badge>}
                 </div>
                 <p>{app.description}</p>
                 {app.status === 'available' && workspace && installed && (
                   <div className="app-actions">
-                    {enabled && <button className="button button-quiet" disabled={busy} onClick={() => setOpenedId(app.id)} type="button">Open</button>}
-                    {workspace.role === 'owner' && <button className="button button-quiet" disabled={busy} onClick={() => void setEnabled(app.id, !enabled)} type="button">{enabled ? 'Remove' : 'Add to workspace'}</button>}
+                    {enabled && <Button disabled={busy} onClick={() => setOpenedId(app.id)} type="button">Open</Button>}
+                    {workspace.role === 'owner' && <Button disabled={busy} onClick={() => void setEnabled(app.id, !enabled)} type="button">{enabled ? 'Remove' : 'Add to workspace'}</Button>}
                     {!enabled && workspace.role !== 'owner' && <span className="muted">Not added to this workspace.</span>}
                   </div>
                 )}
               </div>
-            </article>
+            </Card>
           );
         })}
         {unknownIds.map((id) => (
-          <article className="app-card" key={id}>
+          <Card className="app-card" key={id}>
             <div className="app-card-copy">
-              <div className="app-title-line"><h2>Unavailable app</h2><span className="status-badge status-active">Added</span></div>
+              <div className="app-title-line"><h2>Unavailable app</h2><Badge appearance="tint" color="success">Added</Badge></div>
               <p>This app is not included in this CrowBar build: <code>{id}</code>.</p>
-              {workspace?.role === 'owner' && <div className="app-actions"><button className="button button-quiet" disabled={busy} onClick={() => void setEnabled(id, false)} type="button">Remove</button></div>}
+              {workspace?.role === 'owner' && <div className="app-actions"><Button disabled={busy} onClick={() => void setEnabled(id, false)} type="button">Remove</Button></div>}
             </div>
-          </article>
+          </Card>
         ))}
       </div>
     </>

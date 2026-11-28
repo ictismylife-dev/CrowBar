@@ -11,6 +11,8 @@
     "test": "node --test db/tests/*.test.mjs tests/connection-config.test.mjs"
   },
   "dependencies": {
+    "@fluentui/react-components": "^9.75.3",
+    "@fluentui/react-icons": "^2.0.347",
     "@neon/config": "^1.14.8",
     "@neon/env": "^2.1.11",
     "@neon/neon-js": "^0.10.2",

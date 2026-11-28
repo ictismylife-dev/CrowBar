@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button } from '@fluentui/react-components';
 import { neon } from './client';
 
 type Props = {
@@ -48,18 +49,18 @@ export function SetupWizard({ userId, email, isAdmin, isMaintenanceAdmin, extern
             <code className="setup-id">{userId}</code>
             <code className="setup-id">{`INSERT INTO public.platform_maintenance_admins (user_id) VALUES ('${userId.replaceAll("'", "''")}');`}</code>
             <p className="muted">The operator must verify the ID first. Never enter database credentials in CrowBar.</p>
-            <button className="button button-primary" onClick={onRefresh} type="button">Check authorization</button>
+            <Button appearance="primary" onClick={onRefresh} type="button">Check authorization</Button>
           </>
         ) : (
           <>
             <p className="muted">Finish the platform setup now. A separate user can sign in and create the first workspace afterwards.</p>
-            <button className="button button-primary button-wide" disabled={busy} onClick={() => void completeSetup()} type="button">
+            <Button appearance="primary" className="button-wide" disabled={busy} onClick={() => void completeSetup()} type="button">
               {busy ? 'Finishing...' : 'Finish setup'}
-            </button>
+            </Button>
           </>
         )}
         {(error || externalError) && <div className="error-message setup-error" role="alert">{error || externalError}</div>}
-        <button className="text-button setup-signout" onClick={onSignOut} type="button">Sign out</button>
+        <Button appearance="subtle" className="setup-signout" onClick={onSignOut} type="button">Sign out</Button>
       </section>
     </main>
   );
