@@ -6,6 +6,11 @@ export type AppWorkspace = {
   role: 'owner' | 'editor' | 'viewer';
 };
 
+export type AppProps = {
+  workspace: AppWorkspace;
+  toolbarSlot: HTMLElement | null;
+};
+
 type AppMetadata = {
   id: string;
   name: string;
@@ -15,4 +20,4 @@ type AppMetadata = {
 
 export type CrowBarApp =
   | (AppMetadata & { status: 'planned' })
-  | (AppMetadata & { status: 'available'; component: ComponentType<{ workspace: AppWorkspace }> });
+  | (AppMetadata & { status: 'available'; component: ComponentType<AppProps> });

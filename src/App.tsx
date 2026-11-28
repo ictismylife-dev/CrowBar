@@ -198,6 +198,7 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
   const [showWorkspaceForm, setShowWorkspaceForm] = useState(false);
   const [showProjectForm, setShowProjectForm] = useState(false);
   const [activeView, setActiveView] = useState<'projects' | 'apps' | 'settings'>('projects');
+  const [toolToolbarSlot, setToolToolbarSlot] = useState<HTMLDivElement | null>(null);
   const [directoryVersion, setDirectoryVersion] = useState(0);
   const workspaceLoadId = useRef(0);
   const activeWorkspaceId = useRef<string | null>(null);
@@ -554,6 +555,7 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
             <Button appearance="subtle" aria-label="Sign out" className="mobile-signout" icon={<SignOutRegular />} onClick={() => void signOut()} type="button" />
           </div>
         </header>
+        <div aria-label="Tool options" className="tool-toolbar" ref={setToolToolbarSlot} role="region" />
 
         {workspaces.length > 1 && (
           <div className="mobile-workspace">
@@ -680,6 +682,7 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
             </div>
             <WorkspaceApps
               key={activeWorkspace?.id ?? 'no-workspace'}
+              toolbarSlot={toolToolbarSlot}
               workspace={activeWorkspace && workspaceRole ? { ...activeWorkspace, role: workspaceRole } : null}
             />
           </section>
