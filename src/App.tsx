@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { neon } from './client';
+import { connectionConfig, neon } from './client';
+import { ConnectionWizard } from './ConnectionWizard';
 import { SetupWizard } from './SetupWizard';
 
 type User = {
@@ -28,7 +29,7 @@ type DashboardCache = {
   savedAt: string;
 };
 
-const cacheKey = (userId: string) => `crowbar:dashboard:${userId}`;
+const cacheKey = (userId: string) => `crowbar:dashboard:${connectionConfig?.authUrl}:${connectionConfig?.dataApiUrl}:${userId}`;
 
 const projectStatuses: ProjectStatus[] = ['planned', 'active', 'on_hold', 'completed'];
 
@@ -91,7 +92,7 @@ function writeCache(userId: string, cache: DashboardCache): string | null {
   }
 }
 
-function AuthPanel({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
+function AuthPanel({ onAuthenticated, onChangeConnection }: { onAuthenticated: (user: User) => void; onChangeConnection: () => void }) {
   const [mode, setMode] = useState<'sign-in' | 'sign-up'>('sign-in');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -180,6 +181,7 @@ function AuthPanel({ onAuthenticated }: { onAuthenticated: (user: User) => void 
             {mode === 'sign-in' ? 'Create account' : 'Sign in'}
           </button>
         </p>
+        <p className="auth-switch"><button className="text-button" onClick={onChangeConnection} type="button">Change connection</button></p>
       </section>
     </main>
   );
@@ -196,6 +198,7 @@ function Brand() {
 
 function App() {
   const [user, setUser] = useState<User | null>(null);
+  const [showConnectionSetup, setShowConnectionSetup] = useState(false);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [activeWorkspace, setActiveWorkspace] = useState<Workspace | null>(null);
   const [workspaceRole, setWorkspaceRole] = useState<WorkspaceRole | null>(null);
@@ -436,23 +439,7 @@ function App() {
     }
   }
 
-  if (!neon) {
-    return (
-      <main className="auth-page">
-        <section className="auth-card setup-card">
-          <Brand />
-          <p className="eyebrow">SETUP REQUIRED</p>
-          <h1>Connect CrowBar to Neon</h1>
-          <p className="muted">
-            First, an operator must enable Neon Auth and the Data API, apply both database migrations, and configure
-            <code> VITE_NEON_AUTH_URL</code> and <code>VITE_NEON_DATA_API_URL</code> for this deployment.
-            These are public service URLs, not database credentials. Restart or redeploy CrowBar after configuring them.
-          </p>
-          <p>Then sign in to authorize the platform administrator and set up the first workspace. See the README for operator instructions.</p>
-        </section>
-      </main>
-    );
-  }
+  if (!neon || showConnectionSetup) return <ConnectionWizard onCancel={neon ? () => setShowConnectionSetup(false) : undefined} />;
 
   if (loading) {
     return <main className="loading-screen"><span className="loader" />Loading CrowBar…</main>;
@@ -462,7 +449,7 @@ function App() {
     return (
       <>
         {error && <div className="global-error" role="alert">{error}</div>}
-        <AuthPanel onAuthenticated={(currentUser) => {
+        <AuthPanel onChangeConnection={() => setShowConnectionSetup(true)} onAuthenticated={(currentUser) => {
           setUser(currentUser);
           void loadDashboard(currentUser);
         }} />
@@ -479,7 +466,8 @@ function App() {
           <p className="error-message" role="alert">{error}</p>
           <p className="muted">Check the Neon connection and confirm both migrations have been applied.</p>
           <button className="button button-primary" onClick={() => void loadDashboard(user)} type="button">Try again</button>{' '}
-          <button className="text-button" onClick={() => void signOut()} type="button">Sign out</button>
+          <button className="text-button" onClick={() => void signOut()} type="button">Sign out</button>{' '}
+          <button className="text-button" onClick={() => setShowConnectionSetup(true)} type="button">Change connection</button>
         </section>
       </main>
     );
