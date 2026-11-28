@@ -9,7 +9,7 @@ CrowBar is a mobile-first project-management hub that brings focused tools into 
 - Choose workspace-user or platform-admin sign-in. The platform console shows read-only user details and workspace names/IDs, checks the connection, and manages platform administrators without access to workspace contents.
 - View projects and their statuses on the dashboard; workspace owners and editors can create projects.
 - Workspace owners can invite existing users by ID, manage editor/read-only access, and cancel pending invitations. Invitees accept or decline in CrowBar.
-- Browse the app launcher. Owners can add or remove available apps per workspace; removing one preserves its data. AlloCat remains a future module and is **not integrated or installable**.
+- Browse the app launcher. Owners can add or remove available apps per workspace; removing one preserves its data. AlloCat, WhyVern and CentIpede are future modules and are **not integrated or installable**.
 - Use the Fluent 2 interface with CrowBar's orange-and-graphite theme. Dark mode is the default; the light/dark choice is saved in the current browser.
 - Use the responsive PWA shell. Dashboard data requires an online connection.
 - Deploy the static frontend to GitHub Pages; Neon provides authentication and data services.
@@ -150,7 +150,7 @@ Owners can list members, change editor/read-only roles, and remove non-owner mem
 
 ### Workspace apps
 
-An owner can add available apps to each workspace from **Apps**; editors and viewers can open enabled apps according to their workspace role. Removing an app disables it for that workspace but preserves its module-owned data for later re-enablement. There are currently no available apps: AlloCat is a non-installable preview of a future module. The app-management database functions require the sixth migration and a Data API schema cache refresh.
+An owner can add available apps to each workspace from **Apps**; editors and viewers can open enabled apps according to their workspace role. Removing an app disables it for that workspace but preserves its module-owned data for later re-enablement. There are currently no available apps: AlloCat, WhyVern and CentIpede are non-installable previews of future modules. The app-management database functions require the sixth migration and a Data API schema cache refresh.
 
 Future apps must implement their own workspace-scoped storage, server-side authorization and role checks as described in the [app integration guide](./src/apps/README.md). The module registry and browser workspace selection do not themselves isolate app data. An app's disabled state must also be enforced in its own database policies and functions; no future app is automatically secured by the backbone.
 
