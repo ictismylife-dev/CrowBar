@@ -124,7 +124,7 @@ export function PlatformConsole({ userId, email, onChangeConnection, onSignOut }
 
   return (
     <main className="auth-page">
-      <section className="auth-card setup-wizard">
+      <section className="auth-card setup-wizard platform-console">
         <div className="brand"><img alt="" height="40" src={`${import.meta.env.BASE_URL}crowbar-192.png`} width="40" /><span>CrowBar</span></div>
         <p className="eyebrow">PLATFORM MAINTENANCE</p>
         <h1>Platform console</h1>

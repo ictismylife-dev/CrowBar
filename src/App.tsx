@@ -100,7 +100,17 @@ function AuthPanel({ onAuthenticated, onChangeConnection }: { onAuthenticated: (
   }
 
   return (
-    <main className="auth-page">
+    <main className="auth-page auth-landing">
+      <div className="auth-intro">
+        <Brand />
+        <div>
+          <p className="auth-intro-label">A HOME FOR PROJECT WORK</p>
+          <h2>Make room for better project decisions.</h2>
+          <p>Bring your projects, people and planning tools together in one workspace.</p>
+          <div className="auth-intro-divider" />
+          <span>One workspace. A growing toolkit.</span>
+        </div>
+      </div>
       <section className="auth-card">
         <Brand />
         <div className="login-choice" role="group" aria-label="Sign-in destination">
@@ -509,13 +519,15 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
           </Select>
         )}
         {activeWorkspace && workspaces.length <= 1 && <div className="workspace-name">{activeWorkspace.name}</div>}
+        {workspaceRole && <div className="workspace-role">{workspaceRole === 'viewer' ? 'Read-only access' : `${workspaceRole[0].toUpperCase()}${workspaceRole.slice(1)} access`}</div>}
+        <div className="nav-label">WORKSPACE</div>
         <nav aria-label="Main navigation" className="main-nav">
           <Button appearance="subtle" aria-current={activeView === 'projects' ? 'page' : undefined} className={activeView === 'projects' ? 'nav-item selected' : 'nav-item'} icon={<HomeRegular />} onClick={() => setActiveView('projects')} type="button">Dashboard</Button>
           <Button appearance="subtle" aria-current={activeView === 'apps' ? 'page' : undefined} className={activeView === 'apps' ? 'nav-item selected' : 'nav-item'} icon={<AppsRegular />} onClick={() => setActiveView('apps')} type="button">Apps</Button>
         </nav>
         <div className="sidebar-bottom">
           <span className="user-avatar">{user.email.slice(0, 1).toUpperCase()}</span>
-          <span className="user-email">{user.email}</span>
+          <span className="user-identity"><strong>Signed in</strong><span className="user-email">{user.email}</span></span>
           <Button appearance="subtle" aria-label="Sign out" icon={<SignOutRegular />} onClick={() => void signOut()} title="Sign out" type="button" />
         </div>
       </aside>
@@ -561,6 +573,11 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
 
             <WorkspaceInvitations onAccepted={(workspaceId) => void loadDashboard(loginTarget, workspaceId)} />
 
+            {activeWorkspace && workspaceRole && <div className="overview-grid" aria-label="Workspace overview">
+              <div className="overview-card"><span>WORKSPACE</span><strong>{activeWorkspace.name}</strong><small>{workspaceRole === 'viewer' ? 'Read-only access' : `${workspaceRole[0].toUpperCase()}${workspaceRole.slice(1)} access`}</small></div>
+              <div className="overview-card"><span>PROJECTS</span><strong>{projects.length}</strong><small>Current workspace projects</small></div>
+              <div className="overview-card"><span>ACTIVE</span><strong>{projects.filter((project) => project.status === 'active').length}</strong><small>Projects in progress</small></div>
+            </div>}
             <div className="dashboard-section-heading"><h2>Projects</h2><Button appearance="subtle" onClick={() => setActiveView('apps')} type="button">Explore apps →</Button></div>
             {showWorkspaceForm ? (
               <form className="create-card" onSubmit={createWorkspace}>
