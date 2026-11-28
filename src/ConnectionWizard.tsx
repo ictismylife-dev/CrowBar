@@ -9,6 +9,7 @@ import appsMigration from '../db/migrations/0006_workspace_apps.sql?raw';
 import directoryDataMigration from '../db/migrations/0007_workspace_directory.sql?raw';
 import transferMigration from '../db/migrations/0008_workspace_transfer.sql?raw';
 import allocatMigration from '../db/migrations/0009_allocat_allocations.sql?raw';
+import allocatLeaveMigration from '../db/migrations/0010_allocat_leave.sql?raw';
 import { connectionConfig, connectionError, hasBrowserConnection, resetBrowserConnection, saveConnection, useDeploymentConnection } from './client';
 
 type Props = { onCancel?: () => void };
@@ -115,6 +116,7 @@ export function ConnectionWizard({ onCancel }: Props) {
               <li><a download="0007_workspace_directory.sql" href={`data:text/plain;charset=utf-8,${encodeURIComponent(directoryDataMigration)}`}>Download workspace records migration</a> and run it.</li>
               <li><a download="0008_workspace_transfer.sql" href={`data:text/plain;charset=utf-8,${encodeURIComponent(transferMigration)}`}>Download workspace import and export migration</a> and run it.</li>
               <li><a download="0009_allocat_allocations.sql" href={`data:text/plain;charset=utf-8,${encodeURIComponent(allocatMigration)}`}>Download AlloCat allocations migration</a> and run it.</li>
+              <li><a download="0010_allocat_leave.sql" href={`data:text/plain;charset=utf-8,${encodeURIComponent(allocatLeaveMigration)}`}>Download AlloCat leave migration</a> and run it.</li>
               <li>In <strong>Postgres database → Data API</strong>, select <strong>Refresh schema cache</strong>.</li>
             </ol>
             <Checkbox checked={migrationsApplied} className="setup-checkbox" label="The required migrations have been applied successfully." onChange={(_, data) => setMigrationsApplied(data.checked === true)} />
