@@ -190,7 +190,7 @@ function AuthPanel({ onAuthenticated, onChangeConnection }: { onAuthenticated: (
 function Brand() {
   return (
     <div className="brand">
-      <img alt="" height="40" src={`${import.meta.env.BASE_URL}crowbar.svg`} width="40" />
+      <img alt="" height="40" src={`${import.meta.env.BASE_URL}crowbar-192.png`} width="40" />
       <span>CrowBar</span>
     </div>
   );

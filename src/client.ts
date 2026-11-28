@@ -28,10 +28,12 @@ function readDeploymentConnection(): { config: ConnectionConfig | null; error: s
   return { config: error ? null : config, error: error ?? '' };
 }
 
-function readConnection(): { config: ConnectionConfig | null; error: string } {
+function readConnection(): { config: ConnectionConfig | null; error: string; hasBrowserConnection: boolean } {
+  let hasBrowserConnection = false;
   try {
     const saved = localStorage.getItem(configKey);
     if (saved !== null) {
+      hasBrowserConnection = true;
       const parsed: unknown = JSON.parse(saved);
       if (typeof parsed !== 'object' || parsed === null || !('authUrl' in parsed) ||
           typeof parsed.authUrl !== 'string' || !('dataApiUrl' in parsed) || typeof parsed.dataApiUrl !== 'string') {
@@ -39,14 +41,14 @@ function readConnection(): { config: ConnectionConfig | null; error: string } {
       }
       const config = { authUrl: parsed.authUrl, dataApiUrl: parsed.dataApiUrl };
       const error = validateConnection(config);
-      if (error) return { config: null, error };
-      return { config, error: '' };
+      if (error) return { config: null, error, hasBrowserConnection };
+      return { config, error: '', hasBrowserConnection };
     }
   } catch (cause) {
-    return { config: null, error: `Unable to read the saved connection: ${cause instanceof Error ? cause.message : 'Browser storage is unavailable.'}` };
+    return { config: null, error: `Unable to read the saved connection: ${cause instanceof Error ? cause.message : 'Browser storage is unavailable.'}`, hasBrowserConnection };
   }
 
-  return readDeploymentConnection();
+  return { ...readDeploymentConnection(), hasBrowserConnection };
 }
 
 export function saveConnection(config: ConnectionConfig): void {
@@ -55,15 +57,20 @@ export function saveConnection(config: ConnectionConfig): void {
   localStorage.setItem(configKey, JSON.stringify(config));
 }
 
+export function resetBrowserConnection(): void {
+  localStorage.removeItem(configKey);
+}
+
 export function useDeploymentConnection(): void {
   const deployment = readDeploymentConnection();
   if (!deployment.config) throw new Error(deployment.error || 'The deployment does not contain Neon service URLs yet.');
-  localStorage.removeItem(configKey);
+  resetBrowserConnection();
 }
 
 const connection = readConnection();
 export const connectionConfig = connection.config;
 export const connectionError = connection.error;
+export const hasBrowserConnection = connection.hasBrowserConnection;
 export const neon = connectionConfig
   ? createClient({
       auth: { url: connectionConfig.authUrl },
