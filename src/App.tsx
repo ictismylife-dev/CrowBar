@@ -10,6 +10,7 @@ import { WorkspaceInvitations, WorkspaceMembers } from './WorkspaceAccess';
 import { WorkspaceApps } from './WorkspaceApps';
 import { WorkspaceSettings } from './WorkspaceSettings';
 import { WorkspaceDirectory } from './WorkspaceDirectory';
+import { WorkspaceTransferPanel } from './WorkspaceTransfer';
 
 type User = {
   id: string;
@@ -242,6 +243,23 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
       setError(cause instanceof Error ? cause.message : 'Unable to load this workspace.');
     }
   }, []);
+
+  async function refreshAfterImport(workspaceId: string) {
+    if (!neon || activeWorkspaceId.current !== workspaceId) return;
+    const loadId = workspaceLoadId.current;
+    setDirectoryVersion((version) => version + 1);
+    try {
+      const result = await neon.from('projects').select('id,name,status')
+        .eq('workspace_id', workspaceId).is('archived_at', null).order('name');
+      if (result.error) throw new Error(result.error.message);
+      if (!Array.isArray(result.data) || !result.data.every(isProject)) throw new Error('The refreshed projects returned invalid data.');
+      if (loadId === workspaceLoadId.current && activeWorkspaceId.current === workspaceId) setProjects(result.data);
+    } catch (cause) {
+      if (loadId === workspaceLoadId.current && activeWorkspaceId.current === workspaceId) {
+        setError(cause instanceof Error ? `Import succeeded, but projects could not be refreshed: ${cause.message}` : 'Import succeeded, but projects could not be refreshed.');
+      }
+    }
+  }
 
   const loadDashboard = useCallback(async (target: LoginTarget | null = null, preferredWorkspaceId?: string) => {
     if (!neon) return;
@@ -652,6 +670,9 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
                       }} />
                       <WorkspaceMembers key={`members-${activeWorkspace.id}`} workspaceId={activeWorkspace.id} />
                       </> : <p className="muted">Only workspace owners can change workspace name and access.</p>}
+                      <WorkspaceTransferPanel key={`transfer-${activeWorkspace.id}`} workspaceId={activeWorkspace.id}
+                        canEdit={workspaceRole === 'owner' || workspaceRole === 'editor'}
+                        onImported={(workspaceId) => void refreshAfterImport(workspaceId)} />
                       <WorkspaceDirectory
                         key={`directory-${activeWorkspace.id}-${directoryVersion}`}
                         workspaceId={activeWorkspace.id}
