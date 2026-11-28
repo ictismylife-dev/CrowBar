@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import coreMigration from '../db/migrations/0001_crowbar_core.sql?raw';
 import setupMigration from '../db/migrations/0002_installation_setup.sql?raw';
 import maintenanceMigration from '../db/migrations/0003_platform_maintenance.sql?raw';
+import directoryMigration from '../db/migrations/0004_platform_directory.sql?raw';
 import { connectionConfig, connectionError, hasBrowserConnection, resetBrowserConnection, saveConnection, useDeploymentConnection } from './client';
 
 type Props = { onCancel?: () => void };
@@ -102,6 +103,7 @@ export function ConnectionWizard({ onCancel }: Props) {
               <li><a download="0001_crowbar_core.sql" href={`data:text/plain;charset=utf-8,${encodeURIComponent(coreMigration)}`}>Download core migration</a> and run it.</li>
               <li><a download="0002_installation_setup.sql" href={`data:text/plain;charset=utf-8,${encodeURIComponent(setupMigration)}`}>Download setup migration</a> and run it.</li>
               <li><a download="0003_platform_maintenance.sql" href={`data:text/plain;charset=utf-8,${encodeURIComponent(maintenanceMigration)}`}>Download platform administration migration</a> and run it.</li>
+              <li><a download="0004_platform_directory.sql" href={`data:text/plain;charset=utf-8,${encodeURIComponent(directoryMigration)}`}>Download platform directory migration</a> and run it.</li>
               <li>In <strong>Postgres database → Data API</strong>, select <strong>Refresh schema cache</strong>.</li>
             </ol>
             <label className="setup-checkbox"><input checked={migrationsApplied} onChange={(event) => setMigrationsApplied(event.target.checked)} type="checkbox" /> The required migrations have been applied successfully.</label>

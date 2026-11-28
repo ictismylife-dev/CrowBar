@@ -127,3 +127,49 @@ test('creator access is denied after a former member becomes a platform administ
     await db.close();
   }
 });
+
+test('only platform administrators can view limited user and workspace directories', async () => {
+  const db = new PGlite();
+  const rows = async (sql) => (await db.query(sql)).rows;
+  const denied = (sql, message) => assert.rejects(() => db.query(sql), message);
+  try {
+    await db.exec(`
+      CREATE ROLE authenticated;
+      CREATE ROLE anonymous;
+      CREATE SCHEMA auth;
+      CREATE FUNCTION auth.user_id() RETURNS text LANGUAGE sql
+        AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '') $$;
+      GRANT USAGE ON SCHEMA auth TO authenticated;
+      CREATE SCHEMA neon_auth;
+      CREATE TABLE neon_auth."user" (id text PRIMARY KEY, name text NOT NULL, email text NOT NULL);
+      INSERT INTO neon_auth."user" VALUES
+        ('support', 'Support', 'support@example.invalid'),
+        ('owner', 'Owner', 'owner@example.invalid');
+    `);
+    for (const migration of ['0001_crowbar_core.sql', '0002_installation_setup.sql', '0003_platform_maintenance.sql', '0004_platform_directory.sql']) {
+      await db.exec(await readFile(`db/migrations/${migration}`, 'utf8'));
+    }
+    await db.exec(`SET ROLE authenticated; SET request.jwt.claim.sub = 'owner'`);
+    const workspaceId = (await rows(`SELECT public.create_workspace('Private workspace') AS id`))[0].id;
+    await rows(`INSERT INTO public.projects(workspace_id, name) VALUES ('${workspaceId}', 'Private project')`);
+    await denied('SELECT * FROM public.list_platform_users()', /authorization/);
+    await denied('SELECT * FROM public.list_platform_workspaces()', /authorization/);
+    await db.exec(`RESET ROLE; INSERT INTO public.platform_maintenance_admins(user_id) VALUES ('support'); SET ROLE authenticated; SET request.jwt.claim.sub = 'support'`);
+    assert.deepEqual(await rows('SELECT * FROM public.list_platform_users()'), [
+      { user_id: 'owner', name: 'Owner', email: 'owner@example.invalid' },
+      { user_id: 'support', name: 'Support', email: 'support@example.invalid' }
+    ]);
+    assert.deepEqual(await rows('SELECT * FROM public.list_platform_workspaces()'), [
+      { workspace_id: workspaceId, name: 'Private workspace' }
+    ]);
+    assert.deepEqual(await rows('SELECT * FROM public.workspaces'), []);
+    assert.deepEqual(await rows('SELECT * FROM public.workspace_members'), []);
+    assert.deepEqual(await rows('SELECT * FROM public.projects'), []);
+    await denied('SELECT * FROM neon_auth."user"', /permission denied/);
+    await db.exec('RESET ROLE; SET ROLE anonymous');
+    await denied('SELECT * FROM public.list_platform_users()', /permission denied/);
+    await denied('SELECT * FROM public.list_platform_workspaces()', /permission denied/);
+  } finally {
+    await db.close();
+  }
+});
