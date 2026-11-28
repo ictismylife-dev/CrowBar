@@ -19,6 +19,7 @@ function ThemedApp() {
     }
   });
   const [storageError, setStorageError] = useState('');
+  const [settingsSlot, setSettingsSlot] = useState<HTMLSpanElement | null>(null);
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -39,12 +40,15 @@ function ThemedApp() {
   return (
     <FluentProvider className="fluent-app" theme={theme === 'dark' ? darkTheme : lightTheme}>
       <div className="theme-control">
-        <Button appearance="subtle" className="theme-toggle" icon={theme === 'dark' ? <WeatherSunnyRegular /> : <WeatherMoonRegular />} onClick={toggleTheme} type="button">
-          {theme === 'dark' ? 'Light mode' : 'Dark mode'}
-        </Button>
+        <div className="toolbar-buttons">
+          <span ref={setSettingsSlot} />
+          <Button appearance="subtle" className="theme-toggle" icon={theme === 'dark' ? <WeatherSunnyRegular /> : <WeatherMoonRegular />} onClick={toggleTheme} type="button">
+            {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+          </Button>
+        </div>
         {storageError && <p className="theme-error" role="alert">{storageError}</p>}
       </div>
-      <App />
+      <App settingsSlot={settingsSlot} />
     </FluentProvider>
   );
 }

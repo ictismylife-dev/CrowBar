@@ -8,7 +8,7 @@ CrowBar is a mobile-first project-management hub that brings focused tools into 
 - Follow the connection wizard to configure Neon in this browser, then complete setup with an operator-authorized platform administrator. A separate user can create the first workspace.
 - Choose workspace-user or platform-admin sign-in. The platform console shows read-only user details and workspace names/IDs, checks the connection, and manages platform administrators without access to workspace contents.
 - View projects and their statuses on the dashboard; workspace owners and editors can create projects.
-- Workspace owners can invite existing users by ID, manage editor/read-only access, and cancel pending invitations. Invitees accept or decline in CrowBar.
+- Workspace owners can rename their workspace and manage invitations and editor/read-only access from Settings. Invitees accept or decline in CrowBar.
 - Browse the app launcher. Owners can add or remove available apps per workspace; removing one preserves its data. AlloCat, WhyVern and CentIpede are future modules and are **not integrated or installable**.
 - Use the Fluent 2 interface with CrowBar's orange-and-graphite theme. Dark mode is the default; the light/dark choice is saved in the current browser.
 - Use the responsive PWA shell. Dashboard data requires an online connection.
@@ -144,7 +144,7 @@ The new Platform Administrator is a trusted maintenance role, not a workspace su
 
 ### Workspace invitations and access
 
-The recipient creates a CrowBar account, signs in as a workspace user, and shares the ID shown under **Account details** with the workspace owner. The owner selects the workspace and enters that ID under **Manage workspace access**, choosing Editor or Read only. The recipient can refresh **Workspace invitations** on the dashboard and accept or decline, even without an existing workspace. No email or invitation link is sent. Invitations expire seven days after creation; an owner can cancel one or invite the user again after expiration.
+The recipient creates a CrowBar account, signs in as a workspace user, and shares the ID shown under **Account details** with the workspace owner. The owner selects the workspace, opens **Settings**, and enters that ID under **Manage workspace access**, choosing Editor or Read only. The recipient can refresh **Workspace invitations** on the dashboard and accept or decline, even without an existing workspace. No email or invitation link is sent. Invitations expire seven days after creation; an owner can cancel one or invite the user again after expiration.
 
 Owners can list members, change editor/read-only roles, and remove non-owner members. Owners cannot transfer or remove ownership through this interface. A platform administrator cannot be invited or accept an invitation while holding that role. On an existing installation, apply the fifth migration and refresh the Data API schema cache before using these features. Test migrations on an isolated Neon branch before applying them to production.
 

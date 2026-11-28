@@ -118,3 +118,30 @@ test('expiration, cancellation, decline, and platform-admin separation are enfor
     await db.close();
   }
 });
+
+test('only workspace owners can rename a workspace', async () => {
+  const { db, workspaceId } = await setup();
+  const query = (sql, params = []) => db.query(sql, params);
+  const update = (name) => query('UPDATE public.workspaces SET name = $1 WHERE id = $2 RETURNING id, name', [name, workspaceId]);
+  try {
+    await query('SELECT public.invite_workspace_user($1, $2, $3)', [workspaceId, 'editor', 'editor']);
+    await query('SELECT public.invite_workspace_user($1, $2, $3)', [workspaceId, 'viewer', 'viewer']);
+    const invitations = (await query('SELECT * FROM public.list_workspace_invitations($1)', [workspaceId])).rows;
+    for (const user of ['editor', 'viewer']) {
+      await db.exec(`SET request.jwt.claim.sub = '${user}'`);
+      await query('SELECT public.accept_workspace_invitation($1)', [invitations.find((invitation) => invitation.user_id === user).invitation_id]);
+      assert.deepEqual((await update('Not allowed')).rows, []);
+    }
+    await db.exec(`SET request.jwt.claim.sub = 'other'`);
+    assert.deepEqual((await update('Not allowed')).rows, []);
+    await db.exec(`RESET ROLE; INSERT INTO public.platform_maintenance_admins(user_id) VALUES ('support'); SET ROLE authenticated; SET request.jwt.claim.sub = 'support'`);
+    assert.deepEqual((await update('Not allowed')).rows, []);
+    await db.exec(`SET request.jwt.claim.sub = 'owner'`);
+    assert.deepEqual((await update('Renamed workspace')).rows, [{ id: workspaceId, name: 'Renamed workspace' }]);
+    assert.equal((await update('x'.repeat(80))).rows[0].name, 'x'.repeat(80));
+    await assert.rejects(() => update('   '), /check constraint/);
+    await assert.rejects(() => update('x'.repeat(81)), /check constraint/);
+  } finally {
+    await db.close();
+  }
+});

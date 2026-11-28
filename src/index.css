@@ -90,7 +90,7 @@ h1, h2, h3 { letter-spacing: -.02em; }
 .user-avatar { align-items: center; background: var(--colorBrandBackground2); border-radius: 50%; color: var(--colorBrandForeground2); display: flex; flex: 0 0 32px; font-size: 12px; font-weight: 600; height: 32px; justify-content: center; }
 .user-email { color: var(--muted); flex: 1; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .main-content { flex: 1; min-width: 0; }
-.topbar { align-items: center; background: var(--surface); border-bottom: 1px solid var(--line); display: flex; height: 64px; justify-content: space-between; padding: 0 140px 0 36px; }
+.topbar { align-items: center; background: var(--surface); border-bottom: 1px solid var(--line); display: flex; height: 64px; justify-content: space-between; padding: 0 230px 0 36px; }
 .breadcrumb { color: var(--muted); font-size: 13px; }
 .breadcrumb span { color: var(--colorNeutralForeground3); margin: 0 8px; }
 .topbar-actions { align-items: center; display: flex; gap: 12px; }
@@ -139,18 +139,23 @@ h1, h2, h3 { letter-spacing: -.02em; }
 .loading-screen { align-items: center; color: var(--muted); display: flex; gap: 12px; height: 100vh; justify-content: center; }
 .loader { animation: spin 1s linear infinite; border: 2px solid var(--line); border-radius: 50%; border-top-color: var(--accent); height: 19px; width: 19px; }
 .theme-control { position: fixed; right: 16px; top: 14px; z-index: 4; }
+.toolbar-buttons { align-items: center; display: flex; gap: 4px; }
+.toolbar-buttons > span { display: flex; }
 .theme-error { border-radius: 6px; max-width: 220px; padding: 8px; }
 .mobile-brand, .mobile-nav, .mobile-workspace, .topbar-actions .mobile-signout { display: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 @media (max-width: 760px) {
   .sidebar { display: none; }
-  .topbar { height: 60px; padding: 0 130px 0 16px; }
+  .topbar { gap: 2px; height: 60px; justify-content: flex-start; padding: 0 155px 0 16px; }
   .mobile-brand { display: block; }
   .mobile-brand .brand { font-size: 16px; gap: 8px; }
   .mobile-brand img { height: 30px; width: 30px; }
   .breadcrumb { display: none; }
   .topbar-actions .mobile-signout { display: inline-flex; }
+  .settings-label { display: none; }
+  .toolbar-buttons .settings-button { min-height: 32px; min-width: 32px; padding: 0; width: 32px; }
+  .toolbar-buttons .theme-toggle { font-size: 12px; min-height: 32px; min-width: 0; padding: 0 4px; }
   .mobile-workspace { align-items: center; display: flex; gap: 10px; padding: 14px 18px 0; }
   .mobile-workspace label { color: var(--muted); font-size: 12px; font-weight: 600; }
   .mobile-workspace .fui-Select { flex: 1; min-width: 0; }
