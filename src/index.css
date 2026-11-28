@@ -49,6 +49,12 @@ input, select { background: #fff; border: 1px solid #cdd3d0; border-radius: 9px;
 input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px #f35a0e33; }
 input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); }
 .auth-switch { color: var(--muted); font-size: 13px; margin: 22px 0 0; text-align: center; }
+.login-choice, .console-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
+.login-choice button, .console-nav button { background: transparent; border: 1px solid var(--line); border-radius: 9px; color: var(--muted); font-size: 12px; font-weight: 700; min-height: 38px; padding: 0 12px; }
+.login-choice button.selected, .console-nav button.selected { border-color: var(--accent); color: var(--accent); }
+.directory-list { display: grid; gap: 10px; list-style: none; padding: 0; }
+.directory-list li { border: 1px solid var(--line); border-radius: 9px; display: grid; font-size: 13px; gap: 5px; overflow-wrap: anywhere; padding: 12px; }
+.directory-list span, .directory-list code { color: var(--muted); font-size: 12px; }
 .error-message { color: #b42335; font-size: 13px; margin: 0; }
 .setup-card code { background: #eceee9; border-radius: 4px; color: var(--accent); font-size: .9em; padding: 2px 4px; }
 .setup-wizard { max-width: 560px; }

@@ -9,6 +9,8 @@ type User = {
   email: string;
 };
 
+type LoginTarget = 'user' | 'admin';
+
 type Workspace = {
   id: string;
   name: string;
@@ -46,8 +48,9 @@ function isProject(value: unknown): value is Project {
   );
 }
 
-function AuthPanel({ onAuthenticated, onChangeConnection }: { onAuthenticated: (user: User) => void; onChangeConnection: () => void }) {
+function AuthPanel({ onAuthenticated, onChangeConnection }: { onAuthenticated: (user: User, target: LoginTarget) => void; onChangeConnection: () => void }) {
   const [mode, setMode] = useState<'sign-in' | 'sign-up'>('sign-in');
+  const [target, setTarget] = useState<LoginTarget>('user');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -80,7 +83,7 @@ function AuthPanel({ onAuthenticated, onChangeConnection }: { onAuthenticated: (
           : 'Authentication succeeded, but no user session was returned. Please sign in again.');
         return;
       }
-      onAuthenticated({ id: user.id, email: user.email });
+      onAuthenticated({ id: user.id, email: user.email }, target);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Authentication failed.');
     } finally {
@@ -92,9 +95,16 @@ function AuthPanel({ onAuthenticated, onChangeConnection }: { onAuthenticated: (
     <main className="auth-page">
       <section className="auth-card">
         <Brand />
-        <p className="eyebrow">YOUR PROJECT WORKSPACE</p>
-        <h1>{mode === 'sign-in' ? 'Welcome back' : 'Create your account'}</h1>
-        <p className="muted">Bring your project tools together, one workspace at a time.</p>
+        <div className="login-choice" role="group" aria-label="Sign-in destination">
+          {(['user', 'admin'] as const).map((choice) => (
+            <button aria-pressed={target === choice} className={target === choice ? 'selected' : ''} key={choice} onClick={() => { setTarget(choice); setMode('sign-in'); setError(''); }} type="button">
+              {choice === 'user' ? 'Workspace user' : 'Platform admin'}
+            </button>
+          ))}
+        </div>
+        <p className="eyebrow">{target === 'admin' ? 'PLATFORM MAINTENANCE' : 'YOUR PROJECT WORKSPACE'}</p>
+        <h1>{target === 'admin' ? 'Admin sign in' : mode === 'sign-in' ? 'Welcome back' : 'Create your account'}</h1>
+        <p className="muted">{target === 'admin' ? 'Sign in with an authorized platform administrator account.' : 'Bring your project tools together, one workspace at a time.'}</p>
         <form className="form-stack" onSubmit={submit}>
           <label>
             Email
@@ -122,7 +132,7 @@ function AuthPanel({ onAuthenticated, onChangeConnection }: { onAuthenticated: (
             {busy ? 'Please wait…' : mode === 'sign-in' ? 'Sign in' : 'Create account'}
           </button>
         </form>
-        <p className="auth-switch">
+        {target === 'user' && <p className="auth-switch">
           {mode === 'sign-in' ? 'New to CrowBar?' : 'Already have an account?'}{' '}
           <button
             className="text-button"
@@ -134,7 +144,7 @@ function AuthPanel({ onAuthenticated, onChangeConnection }: { onAuthenticated: (
           >
             {mode === 'sign-in' ? 'Create account' : 'Sign in'}
           </button>
-        </p>
+        </p>}
         <p className="auth-switch"><button className="text-button" onClick={onChangeConnection} type="button">Change connection</button></p>
       </section>
     </main>
@@ -152,6 +162,7 @@ function Brand() {
 
 function App() {
   const [user, setUser] = useState<User | null>(null);
+  const [loginTarget, setLoginTarget] = useState<LoginTarget | null>(null);
   const [showConnectionSetup, setShowConnectionSetup] = useState(false);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [activeWorkspace, setActiveWorkspace] = useState<Workspace | null>(null);
@@ -206,7 +217,7 @@ function App() {
     }
   }, []);
 
-  const loadDashboard = useCallback(async () => {
+  const loadDashboard = useCallback(async (target: LoginTarget | null = null) => {
     if (!neon) return;
     setLoading(true);
     setSetupState('checking');
@@ -225,7 +236,7 @@ function App() {
         return;
       }
       setSetupState('complete');
-      if (status.is_maintenance_admin) {
+      if (status.is_maintenance_admin || target === 'admin') {
         setWorkspaces([]);
         setActiveWorkspace(null);
         setWorkspaceRole(null);
@@ -299,6 +310,7 @@ function App() {
         return;
       }
       setUser(null);
+      setLoginTarget(null);
       setWorkspaces([]);
       setActiveWorkspace(null);
       setWorkspaceRole(null);
@@ -376,9 +388,10 @@ function App() {
     return (
       <>
         {error && <div className="global-error" role="alert">{error}</div>}
-        <AuthPanel onChangeConnection={() => setShowConnectionSetup(true)} onAuthenticated={(currentUser) => {
+        <AuthPanel onChangeConnection={() => setShowConnectionSetup(true)} onAuthenticated={(currentUser, target) => {
           setUser(currentUser);
-          void loadDashboard();
+          setLoginTarget(target);
+          void loadDashboard(target);
         }} />
       </>
     );
@@ -392,7 +405,7 @@ function App() {
           <h1>Unable to check setup</h1>
           <p className="error-message" role="alert">{error}</p>
           <p className="muted">Check the Neon connection and confirm all migrations have been applied.</p>
-          <button className="button button-primary" onClick={() => void loadDashboard()} type="button">Try again</button>{' '}
+          <button className="button button-primary" onClick={() => void loadDashboard(loginTarget)} type="button">Try again</button>{' '}
           <button className="text-button" onClick={() => void signOut()} type="button">Sign out</button>{' '}
           <button className="text-button" onClick={() => setShowConnectionSetup(true)} type="button">Change connection</button>
         </section>
@@ -401,7 +414,21 @@ function App() {
   }
 
   if (setupState === 'required') {
-    return <SetupWizard email={user.email} externalError={error} isAdmin={isPlatformAdmin || isMaintenanceAdmin} isMaintenanceAdmin={isMaintenanceAdmin} onRefresh={() => void loadDashboard()} onSignOut={() => void signOut()} userId={user.id} />;
+    return <SetupWizard email={user.email} externalError={error} isAdmin={isPlatformAdmin || isMaintenanceAdmin} isMaintenanceAdmin={isMaintenanceAdmin} onRefresh={() => void loadDashboard(loginTarget)} onSignOut={() => void signOut()} userId={user.id} />;
+  }
+
+  if (loginTarget === 'admin' && !isMaintenanceAdmin) {
+    return (
+      <main className="auth-page">
+        <section className="auth-card">
+          <Brand />
+          <h1>Administrator access required</h1>
+          <p className="muted">This account is not a platform administrator. Sign out and choose Workspace user to access your workspace.</p>
+          {error && <p className="error-message" role="alert">{error}</p>}
+          <button className="button button-primary" onClick={() => void signOut()} type="button">Sign out</button>
+        </section>
+      </main>
+    );
   }
 
   if (isMaintenanceAdmin) {
