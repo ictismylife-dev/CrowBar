@@ -216,7 +216,8 @@ h1, h2, h3 { letter-spacing: -.02em; }
 .main-nav { gap: 6px; }
 .main-nav .nav-item { border-radius: 8px; min-height: 44px; }
 .main-nav .nav-item.selected { box-shadow: var(--panel-shadow); }
-.sidebar-bottom { gap: 10px; padding: 18px 4px 0; }
+.appshop-nav { margin-top: auto; padding-top: 24px; }
+.sidebar-bottom { gap: 10px; margin-top: 12px; padding: 18px 4px 0; }
 .user-avatar { flex-basis: 38px; height: 38px; }
 .user-identity { display: grid; flex: 1; gap: 3px; min-width: 0; }
 .user-identity strong { font-size: 12px; }
@@ -243,6 +244,16 @@ h1, h2, h3 { letter-spacing: -.02em; }
 .overview-card strong { font-size: 26px; font-weight: 650; overflow-wrap: anywhere; }
 .overview-card small { color: var(--muted); font-size: 13px; }
 .overview-card:first-child { border-top: 3px solid var(--colorBrandBackground); padding-top: 20px; }
+.dashboard-apps { margin-bottom: 36px; }
+.dashboard-app-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.dashboard-app { align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--panel-radius); box-shadow: var(--panel-shadow); color: var(--ink); display: flex; gap: 16px; min-width: 0; padding: 18px; text-align: left; }
+button.dashboard-app { cursor: pointer; }
+button.dashboard-app:hover { background: var(--colorNeutralBackground2); border-color: var(--colorBrandStroke1); }
+button.dashboard-app:focus-visible { outline: 2px solid var(--colorBrandStroke1); outline-offset: 2px; }
+.dashboard-app-copy { display: grid; flex: 1; gap: 5px; min-width: 0; }
+.dashboard-app-copy strong { font-size: 15px; }
+.dashboard-app-copy span { color: var(--muted); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.dashboard-app-unavailable { color: var(--muted); }
 .project-grid { gap: 18px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
 .fui-Card.project-card, .fui-Card.app-card, .fui-Card.access-panel, .fui-Card.settings-card {
   border: 1px solid var(--line); border-radius: var(--panel-radius); box-shadow: var(--panel-shadow);
