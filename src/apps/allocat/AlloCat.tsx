@@ -175,17 +175,27 @@ export function AlloCat({ workspace }: { workspace: AppWorkspace }) {
   const selectedPerson = data?.people.find((person) => person.id === form.personId);
   return (
     <Card className="access-panel allocat-panel">
-      <h2>AlloCat · Resource planning</h2>
-      <p className="muted">Plan monthly project assignments and leave for this workspace. An online connection is required.</p>
-      <form className="allocat-year" onSubmit={showYear}>
-        <label htmlFor="allocat-year">Planning year</label>
-        <Input disabled={busy || leaveBusy} id="allocat-year" max={9999} min={1} onChange={(event) => setYearInput(event.target.value)} type="number" value={yearInput} />
-        <Button disabled={busy || leaveBusy} type="submit">Show year</Button>
-      </form>
+      <div className="allocat-header">
+        <div><p className="eyebrow">RESOURCE PLANNING</p>
+          <h2>AlloCat</h2>
+          <p className="muted">Plan monthly project assignments and leave for this workspace. An online connection is required.</p>
+        </div>
+        <form className="allocat-year" onSubmit={showYear}>
+          <label htmlFor="allocat-year">Planning year</label>
+          <Input disabled={busy || leaveBusy} id="allocat-year" max={9999} min={1} onChange={(event) => setYearInput(event.target.value)} type="number" value={yearInput} />
+          <Button disabled={busy || leaveBusy} type="submit">Show year</Button>
+        </form>
+      </div>
       {error && <p className="error-message" role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {!data && !error && <p role="status">Loading allocations…</p>}
       {data && <>
+        <div className="allocat-overview" aria-label="Planning overview">
+          <div><span>PLANNING YEAR</span><strong>{year}</strong></div>
+          <div><span>ACTIVE PEOPLE</span><strong>{data.people.filter((person) => person.is_active && !person.archived_at).length}</strong></div>
+          <div><span>UNARCHIVED PROJECTS</span><strong>{data.projects.filter((project) => !project.archived_at).length}</strong></div>
+          <div><span>NONZERO ALLOCATIONS</span><strong>{data.allocations.filter((entry) => entry.percentage > 0).length}</strong></div>
+        </div>
         <p className="muted">Archived projects and inactive or archived people remain visible for existing assignments. Percentages are per project, not total capacity.</p>
         <div className="directory-tabs" role="group" aria-label="Allocation view">
           <Button disabled={leaveBusy} appearance={view === 'clients' ? 'primary' : 'subtle'} aria-pressed={view === 'clients'} onClick={() => setView('clients')} type="button">By client and project</Button>

@@ -177,7 +177,111 @@ h1, h2, h3 { letter-spacing: -.02em; }
 .mobile-brand, .mobile-nav, .mobile-workspace, .topbar-actions .mobile-signout { display: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* Desktop workspace */
+.fluent-app {
+  --panel-shadow: 0 4px 18px rgba(0, 0, 0, .08);
+  --panel-radius: 12px;
+}
+.auth-page {
+  background: radial-gradient(ellipse at 18% 0%, var(--colorBrandBackground2), transparent 46%), var(--colorNeutralBackground2);
+}
+.auth-landing { gap: clamp(48px, 8vw, 140px); padding: 80px 8vw; }
+.auth-intro { display: flex; flex: 0 1 540px; flex-direction: column; gap: clamp(70px, 13vh, 160px); }
+.auth-intro .brand { font-size: 22px; }
+.auth-intro-label, .overview-card > span, .allocat-overview span, .nav-label, .workspace-role {
+  color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .08em;
+}
+.auth-intro h2 { font-size: clamp(38px, 4vw, 58px); font-weight: 650; letter-spacing: -.045em; line-height: 1.08; margin: 18px 0; max-width: 500px; }
+.auth-intro p:not(.auth-intro-label) { color: var(--muted); font-size: 17px; line-height: 1.7; max-width: 440px; }
+.auth-intro-divider { background: var(--colorBrandBackground); border-radius: 4px; height: 4px; margin: 32px 0 18px; width: 48px; }
+.auth-intro span { color: var(--muted); font-size: 13px; }
+.auth-card { border-radius: 16px; padding: 40px; }
+.auth-landing .auth-card { flex: 0 1 440px; }
+.auth-card h1 { font-size: 30px; }
+.login-choice { background: var(--colorNeutralBackground2); border: 1px solid var(--line); border-radius: 9px; gap: 4px; padding: 4px; }
+.login-choice .fui-Button { flex: 1; }
+.platform-console { max-width: 1000px; }
+.platform-console .directory-list { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+
+.sidebar { flex-basis: 264px; padding: 28px 16px 18px; }
+.sidebar > .brand { padding: 0 10px 38px; }
+.workspace-label, .nav-label { padding: 0 10px 10px; }
+.workspace-select, .workspace-name { margin-bottom: 8px; min-height: 42px; }
+.workspace-name { border-radius: 8px; font-size: 14px; }
+.workspace-role { letter-spacing: 0; padding: 0 10px; }
+.nav-label { margin-top: 30px; }
+.main-nav { gap: 6px; }
+.main-nav .nav-item { border-radius: 8px; min-height: 44px; }
+.main-nav .nav-item.selected { box-shadow: var(--panel-shadow); }
+.sidebar-bottom { gap: 10px; padding: 18px 4px 0; }
+.user-avatar { flex-basis: 38px; height: 38px; }
+.user-identity { display: grid; flex: 1; gap: 3px; min-width: 0; }
+.user-identity strong { font-size: 12px; }
+.topbar { height: 72px; padding-left: 44px; }
+.breadcrumb { font-size: 14px; font-weight: 600; }
+.account-details { margin: 18px 44px 0; }
+.inline-error { margin-left: 44px; margin-right: 44px; }
+.page-section { max-width: 1600px; padding: 36px 44px 80px; }
+.page-heading { margin-bottom: 30px; }
+.page-heading h1 { font-size: 34px; letter-spacing: -.035em; }
+.page-heading .muted { font-size: 15px; }
+.dashboard-section-heading { margin-bottom: 16px; }
+.dashboard-section-heading h2 { font-size: 19px; }
+.overview-grid { display: grid; gap: 16px; grid-template-columns: 2fr 1fr 1fr; margin: 0 0 38px; }
+.overview-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--panel-radius); box-shadow: var(--panel-shadow); display: grid; gap: 10px; min-width: 0; padding: 22px 24px; }
+.overview-card strong { font-size: 26px; font-weight: 650; overflow-wrap: anywhere; }
+.overview-card small { color: var(--muted); font-size: 13px; }
+.overview-card:first-child { border-top: 3px solid var(--colorBrandBackground); padding-top: 20px; }
+.project-grid { gap: 18px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.fui-Card.project-card, .fui-Card.app-card, .fui-Card.access-panel, .fui-Card.settings-card {
+  border: 1px solid var(--line); border-radius: var(--panel-radius); box-shadow: var(--panel-shadow);
+}
+.project-card { min-height: 170px; padding: 22px; }
+.project-mark { border-radius: 10px; height: 42px; width: 42px; }
+.project-card h2 { font-size: 16px; }
+.empty-state { border-radius: var(--panel-radius); min-height: 280px; }
+.empty-icon { border-radius: 12px; height: 56px; width: 56px; }
+.create-card { border-radius: var(--panel-radius); padding: 28px; }
+.app-list { gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.fui-Card.app-card { align-items: flex-start; flex-direction: column; gap: 18px; max-width: none; min-height: 220px; padding: 24px; }
+.app-card-icon { border-radius: 12px; flex: 0 0 50px; width: 50px; }
+.app-title-line h2 { font-size: 17px; }
+.app-card-copy { width: 100%; }
+.app-card-copy p { font-size: 14px; }
+.app-actions { margin-top: 18px; }
+.app-back { margin-bottom: 16px; }
+.access-panel, .settings-card { margin-bottom: 20px; padding: 26px; }
+.settings-card h2 { font-size: 18px; margin: 0 0 12px; }
+.settings-card .form-stack { max-width: 480px; }
+.access-panel h2 { font-size: 20px; margin-bottom: 10px; }
+.directory-tabs, .console-nav { border-bottom: 1px solid var(--line); gap: 6px; padding-bottom: 12px; }
+.directory-tabs .fui-Button { border-radius: 7px; }
+.directory-table-scroll { border: 1px solid var(--line); border-radius: 9px; }
+.directory-table th, .directory-table td { padding: 13px 15px; }
+.directory-table thead th { background: var(--colorNeutralBackground3); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
+.directory-table tbody tr:last-child > * { border-bottom: 0; }
+.directory-table tbody tr:hover { background: var(--colorNeutralBackground2); }
+.allocat-panel { padding: 28px; }
+.allocat-header { align-items: flex-start; display: flex; gap: 24px; justify-content: space-between; }
+.allocat-header h2 { font-size: 27px; letter-spacing: -.03em; margin-bottom: 6px; }
+.allocat-header .muted { font-size: 14px; max-width: 660px; }
+.allocat-year { background: var(--colorNeutralBackground2); border: 1px solid var(--line); border-radius: 9px; flex-shrink: 0; padding: 10px; }
+.allocat-overview { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 10px 0 22px; }
+.allocat-overview > div { background: var(--colorNeutralBackground2); border: 1px solid var(--line); border-radius: 9px; display: grid; gap: 8px; min-width: 0; padding: 16px; }
+.allocat-overview strong { font-size: 22px; }
+.allocat-project-matrix thead th:first-child { background: var(--colorNeutralBackground3); }
+.allocat-form { background: var(--colorNeutralBackground2); border: 1px solid var(--line); border-radius: 10px; gap: 14px; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: none; padding: 20px; }
+.allocat-form h3, .allocat-form > p, .allocat-form > div { grid-column: 1 / -1; }
+.allocat-form h3 { font-size: 16px; }
+.allocat-form > div .fui-Button { min-width: 150px; }
+
+@media (max-width: 1100px) {
+  .allocat-header { flex-direction: column; gap: 4px; }
+  .auth-landing { gap: 45px; padding-left: 5vw; padding-right: 5vw; }
+}
 @media (max-width: 760px) {
+  .auth-landing { padding: 70px 18px 24px; }
+  .auth-intro { display: none; }
   .sidebar { display: none; }
   .topbar { gap: 2px; height: 60px; justify-content: flex-start; padding: 0 155px 0 16px; }
   .mobile-brand { display: block; }
@@ -195,14 +299,22 @@ h1, h2, h3 { letter-spacing: -.02em; }
   .page-heading { align-items: flex-start; margin-bottom: 24px; }
   .page-heading h1 { font-size: 26px; }
   .project-grid { grid-template-columns: 1fr; }
+  .overview-grid { gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 28px; }
+  .overview-card { padding: 16px; }
+  .overview-card:first-child { grid-column: 1 / -1; padding-top: 14px; }
+  .overview-card strong { font-size: 21px; }
   .project-card { min-height: 140px; }
   .inline-error, .account-details { margin-left: 18px; margin-right: 18px; }
   .mobile-nav { background: var(--surface); border-top: 1px solid var(--line); bottom: 0; display: grid; grid-template-columns: 1fr 1fr; left: 0; padding: 8px 18px max(8px, env(safe-area-inset-bottom)); position: fixed; right: 0; z-index: 3; }
   .mobile-nav .mobile-nav-item { flex-direction: column; font-size: 11px; gap: 2px; min-height: 48px; }
   .mobile-nav .mobile-nav-item.selected { color: var(--colorBrandForeground1); font-weight: 600; }
   .auth-card { padding: 28px 24px; }
-  .fui-Card.app-card { align-items: flex-start; gap: 12px; padding: 16px; }
-  .app-card-icon { flex-basis: 40px; height: 40px; }
+  .fui-Card.app-card { min-height: 0; padding: 20px; }
+  .access-panel, .settings-card, .allocat-panel { padding: 18px; }
+  .allocat-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .allocat-form { grid-template-columns: 1fr; padding: 16px; }
+  .allocat-year { max-width: 100%; }
+  .directory-table th, .directory-table td { padding: 10px 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
