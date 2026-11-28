@@ -8,9 +8,11 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "lint": "tsc --noEmit",
-    "test": "node --test db/tests/*.test.mjs"
+    "test": "node --test db/tests/*.test.mjs tests/connection-config.test.mjs"
   },
   "dependencies": {
+    "@neon/config": "^1.14.8",
+    "@neon/env": "^2.1.11",
     "@neon/neon-js": "^0.10.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

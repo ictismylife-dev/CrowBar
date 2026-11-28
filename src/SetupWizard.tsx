@@ -102,7 +102,9 @@ export function SetupWizard({ userId, email, isAdmin, externalError, onRefresh, 
           <>
             <p>Ask your database operator to authorize this account using its user ID:</p>
             <code className="setup-id">{userId}</code>
-            <p className="muted">The operator must follow the administrator bootstrap instructions in the CrowBar README. Never share a database password in the app.</p>
+            <p className="muted">Verify that this ID belongs to the intended administrator, then run this SQL using the Neon SQL editor or a trusted operator connection:</p>
+            <code className="setup-id">{`INSERT INTO public.platform_admins (user_id) VALUES ('${userId.replaceAll("'", "''")}');`}</code>
+            <p className="muted">Never enter a database password or connection string in CrowBar.</p>
             <button className="button button-primary" onClick={() => onRefresh()} type="button">Check authorization</button>
           </>
         ) : (
