@@ -1,6 +1,6 @@
 # CrowBar apps
 
-Each bundled app lives in its own directory here. Apps are trusted code included in the CrowBar build, not independently installed packages or a security sandbox. AlloCat, WhyVern and CentIpede are only planned catalog entries; they have no runnable components.
+Each bundled app lives in its own directory here. Apps are trusted code included in the CrowBar build, not independently installed packages or a security sandbox. AlloCat has an initial monthly allocation component; WhyVern and CentIpede are planned catalog entries.
 
 To add an app:
 
