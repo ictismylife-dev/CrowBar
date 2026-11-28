@@ -3,6 +3,7 @@ import { neon } from './client';
 import { ConnectionWizard } from './ConnectionWizard';
 import { SetupWizard } from './SetupWizard';
 import { PlatformConsole } from './PlatformConsole';
+import { WorkspaceInvitations, WorkspaceMembers } from './WorkspaceAccess';
 
 type User = {
   id: string;
@@ -217,7 +218,7 @@ function App() {
     }
   }, []);
 
-  const loadDashboard = useCallback(async (target: LoginTarget | null = null) => {
+  const loadDashboard = useCallback(async (target: LoginTarget | null = null, preferredWorkspaceId?: string) => {
     if (!neon) return;
     setLoading(true);
     setSetupState('checking');
@@ -261,7 +262,8 @@ function App() {
         setShowWorkspaceForm(true);
         return;
       }
-      await loadWorkspace(rows[0]);
+      setShowWorkspaceForm(false);
+      await loadWorkspace(rows.find((workspace) => workspace.id === preferredWorkspaceId) ?? rows[0]);
     } catch (cause) {
       setSetupState('error');
       setError(cause instanceof Error ? cause.message : 'Unable to load your workspaces.');
@@ -510,12 +512,15 @@ function App() {
               )}
             </div>
 
+            <WorkspaceInvitations onAccepted={(workspaceId) => void loadDashboard(loginTarget, workspaceId)} />
+            {activeWorkspace && workspaceRole === 'owner' && <WorkspaceMembers key={activeWorkspace.id} workspaceId={activeWorkspace.id} />}
+
             <div className="dashboard-section-heading"><h2>Projects</h2><button className="text-button" onClick={() => setActiveView('apps')} type="button">Explore apps →</button></div>
             {showWorkspaceForm ? (
               <form className="create-card" onSubmit={createWorkspace}>
                 <div>
                   <h2>Create your workspace</h2>
-                  <p className="muted">You will be its owner. Invitations can be added later.</p>
+                  <p className="muted">You will be its owner. You can also accept a workspace invitation above.</p>
                 </div>
                 <label>
                   Workspace name
@@ -536,7 +541,7 @@ function App() {
               <div className="empty-state">
                 <div className="empty-icon">▦</div>
                 <h2>No projects yet</h2>
-                <p>Create the first project to start organizing this workspace.</p>
+                <p>{workspaceRole === 'viewer' ? 'There are no projects to view in this workspace.' : 'Create the first project to start organizing this workspace.'}</p>
                 {(workspaceRole === 'owner' || workspaceRole === 'editor') && <button className="button button-primary" onClick={() => setShowProjectForm(true)} type="button">Create project</button>}
               </div>
             ) : (
