@@ -42,7 +42,7 @@ The first release does not attempt to provide task management, chat, billing, or
 
 CrowBar starts as a modular monolith with a responsive PWA shell. The hub owns cross-cutting identity, workspace membership, project identity, and navigation. App files live in [`src/apps`](./src/apps/README.md) and ship with the CrowBar build; they are not independently installed or sandboxed. The hub passes the selected workspace to an enabled app, while database authorization must independently enforce workspace membership, app enablement, and role permissions. Each product area remains a bounded module and uses shared IDs/contracts rather than reaching into another module's internal state or storage. The entity ownership matrix below is the boundary for future modules.
 
-AlloCat's first CrowBar module implements monthly allocations using CrowBar's shared records and authorization. Other AlloCat functionality and data migration are not yet implemented.
+AlloCat's CrowBar module implements monthly allocations, leave, availability and bench using CrowBar's shared records and authorization. Other AlloCat functionality and data migration are not yet implemented.
 
 ## Proposed shared data ownership matrix
 
@@ -85,7 +85,7 @@ AlloCat's local SQLite schema is normalized across `people`, `clients`, `project
 - Preserve source IDs or maintain an import crosswalk. Stage a dry-run, validate references and monthly values, require confirmation, then commit the import transactionally with a backup and recovery path.
 - Do not migrate AlloCat local account passwords or Supabase anonymous identities. Users authenticate with CrowBar; collaboration membership is a separate, explicit step.
 
-The CrowBar module requires an online connection and does not replace the standalone AlloCat application's offline capabilities. Offline editing for the CrowBar module remains undecided.
+The CrowBar module requires an online connection and does not replace the standalone AlloCat application's offline capabilities. Offline editing is out of scope for this integration.
 
 ## Platform direction
 
@@ -105,7 +105,7 @@ Neon's Managed Better Auth Organization plugin is currently beta. CrowBar's work
 Requirements: Node.js 22.12 or newer and a Neon branch with Managed Better Auth and the Data API enabled.
 
 1. Create a Neon project/branch, enable Managed Better Auth and the Data API, and configure Neon Auth as the Data API JWT provider. Leave the Data API's broad **Grant public schema access** option unchecked; CrowBar's migrations manage its grants.
-2. Apply the migrations in order: [`0001_crowbar_core.sql`](./db/migrations/0001_crowbar_core.sql), [`0002_installation_setup.sql`](./db/migrations/0002_installation_setup.sql), [`0003_platform_maintenance.sql`](./db/migrations/0003_platform_maintenance.sql), [`0004_platform_directory.sql`](./db/migrations/0004_platform_directory.sql), [`0005_workspace_invitations.sql`](./db/migrations/0005_workspace_invitations.sql), [`0006_workspace_apps.sql`](./db/migrations/0006_workspace_apps.sql), [`0007_workspace_directory.sql`](./db/migrations/0007_workspace_directory.sql), [`0008_workspace_transfer.sql`](./db/migrations/0008_workspace_transfer.sql), and [`0009_allocat_allocations.sql`](./db/migrations/0009_allocat_allocations.sql). The operator applying the directory and invitation migrations must have read access to `neon_auth."user"` and the functions' owner must retain that access. The migrations enable RLS and grant only the operations needed by the UI. Do not rerun migrations already applied to the database. Refresh the Data API schema cache after applying them.
+2. Apply the migrations in order: [`0001_crowbar_core.sql`](./db/migrations/0001_crowbar_core.sql), [`0002_installation_setup.sql`](./db/migrations/0002_installation_setup.sql), [`0003_platform_maintenance.sql`](./db/migrations/0003_platform_maintenance.sql), [`0004_platform_directory.sql`](./db/migrations/0004_platform_directory.sql), [`0005_workspace_invitations.sql`](./db/migrations/0005_workspace_invitations.sql), [`0006_workspace_apps.sql`](./db/migrations/0006_workspace_apps.sql), [`0007_workspace_directory.sql`](./db/migrations/0007_workspace_directory.sql), [`0008_workspace_transfer.sql`](./db/migrations/0008_workspace_transfer.sql), [`0009_allocat_allocations.sql`](./db/migrations/0009_allocat_allocations.sql), and [`0010_allocat_leave.sql`](./db/migrations/0010_allocat_leave.sql). The operator applying the directory and invitation migrations must have read access to `neon_auth."user"` and the functions' owner must retain that access. The migrations enable RLS and grant only the operations needed by the UI. Do not rerun migrations already applied to the database. Refresh the Data API schema cache after applying them.
 3. Optionally copy `.env.example` to `.env.local` and set `VITE_NEON_AUTH_URL` and `VITE_NEON_DATA_API_URL` to the public endpoint URLs shown for the branch. Without them, the connection wizard asks for these URLs in the browser. These are service URLs, not a PostgreSQL connection string; never put database credentials or privileged keys in a `VITE_*` variable.
 4. Install dependencies and start the development server:
 
@@ -166,9 +166,13 @@ On an existing installation, test and apply the seventh migration, then refresh 
 
 After applying the ninth migration, an owner can add AlloCat in **Apps**. Open it, select a planning year, and assign an active workspace person to a workspace project for a month. Set the percentage and commitment status (unknown, planned, or confirmed). Owners and editors can save; viewers can only read. Select a matrix cell to edit it; assigning 0% clears its percentage but keeps the month and status. Per-project percentages can be 0–100 for a person and 0–1,000,000 for a placeholder, matching the standalone allocation editor. The sum across projects is not capped.
 
-Existing assignments for archived projects and inactive or archived people remain visible. Removing AlloCat preserves allocations; re-adding it restores access. Each workspace's allocations are separate and do not copy any standalone AlloCat data. Leave, capacity calculations, reports, bulk assignment, offline editing and AlloCat data migration are not part of this first slice. CrowBar workspace exports currently exclude all app-specific data, including these allocations.
+The default **By client and project** view groups projects and their staff, displays monthly totals and FTE, and supports expanding projects, changing client sort order and choosing visible months. Projects without clients appear under **No client**, and unassigned active projects remain visible. Average FTE always covers the full year, even when months are hidden. The previous allocation table is available under **By person**. Project notes are shown read-only and can be edited in workspace Settings.
 
-Test [`0009_allocat_allocations.sql`](./db/migrations/0009_allocat_allocations.sql) on an isolated Neon branch before applying it to an existing installation, and refresh the Data API schema cache. Live Neon integration remains unverified.
+The **Availability** view shows monthly capacity and allows owners and editors to schedule, edit and remove leave; viewers have read-only access. Overlapping leave impacts add up to at most 100%, and available capacity is the person's maximum capacity minus leave, floored at zero. **Bench** shows available capacity minus allocations, also floored at zero. Placeholders use 1,000,000% capacity and ignore leave in these calculations.
+
+Existing assignments for archived projects and inactive or archived people remain visible. Removing AlloCat preserves allocations and leave; re-adding it restores access. Each workspace's planning data is separate and does not copy standalone AlloCat data. Reports, bulk assignment, offline editing and AlloCat data migration are not implemented. CrowBar workspace exports currently exclude all app-specific data, including allocations and leave.
+
+Test [`0009_allocat_allocations.sql`](./db/migrations/0009_allocat_allocations.sql) and [`0010_allocat_leave.sql`](./db/migrations/0010_allocat_leave.sql) on an isolated Neon branch before applying any that are not already installed, and refresh the Data API schema cache. Live Neon integration remains unverified.
 
 ### Workspace import and export
 
@@ -204,7 +208,7 @@ The workflow derives the Pages base path from the repository name. Local develop
 - Validate the project's status vocabulary and the RLS policies against separate workspaces and all three roles.
 - Live-test administrator bootstrap, setup RPC authorization, and workspace isolation against the configured Neon branch before launch.
 - Live-test workspace invitations, role changes, removal, expiration, and administrator separation against Neon Auth and the Data API before launch.
-- Continue the AlloCat audit and decide offline behavior and an opt-in data migration before expanding the module.
+- Continue the staged AlloCat planning integration; decide on any opt-in data migration separately.
 
 CrowBar must not inherit standalone AlloCat's current public-access policies or UI-only account model.
 
