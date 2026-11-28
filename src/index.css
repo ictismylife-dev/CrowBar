@@ -209,6 +209,9 @@ h1, h2, h3 { letter-spacing: -.02em; }
 .workspace-select, .workspace-name { margin-bottom: 8px; min-height: 42px; }
 .workspace-name { border-radius: 8px; font-size: 14px; }
 .workspace-role { letter-spacing: 0; padding: 0 10px; }
+.workspace-create { justify-content: flex-start; margin-top: 10px; width: 100%; }
+.page-heading-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.fui-Button.mobile-create-workspace { display: none; }
 .nav-label { margin-top: 30px; }
 .main-nav { gap: 6px; }
 .main-nav .nav-item { border-radius: 8px; min-height: 44px; }
@@ -296,7 +299,9 @@ h1, h2, h3 { letter-spacing: -.02em; }
   .mobile-workspace label { color: var(--muted); font-size: 12px; font-weight: 600; }
   .mobile-workspace .fui-Select { flex: 1; min-width: 0; }
   .page-section { padding: 28px 18px 100px; }
-  .page-heading { align-items: flex-start; margin-bottom: 24px; }
+  .page-heading { align-items: flex-start; flex-wrap: wrap; margin-bottom: 24px; }
+  .page-heading-actions { justify-content: flex-start; }
+  .fui-Button.mobile-create-workspace { display: inline-flex; }
   .page-heading h1 { font-size: 26px; }
   .project-grid { grid-template-columns: 1fr; }
   .overview-grid { gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 28px; }

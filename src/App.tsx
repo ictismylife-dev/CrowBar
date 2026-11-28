@@ -217,6 +217,21 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
     setShowProjectForm(true);
   }
 
+  function openWorkspaceForm() {
+    setError('');
+    setWorkspaceName('');
+    setActiveView('projects');
+    setShowWorkspaceForm(true);
+  }
+
+  function selectWorkspace(id: string) {
+    const next = workspaces.find((workspace) => workspace.id === id);
+    if (!next) return;
+    setShowWorkspaceForm(false);
+    setWorkspaceName('');
+    void loadWorkspace(next);
+  }
+
   const loadWorkspace = useCallback(async (workspace: Workspace) => {
     if (!neon) return;
     const loadId = ++workspaceLoadId.current;
@@ -509,10 +524,8 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
           <Select
             aria-label="Select workspace"
             className="workspace-select"
-            onChange={(event) => {
-              const next = workspaces.find((workspace) => workspace.id === event.target.value);
-              if (next) void loadWorkspace(next);
-            }}
+            disabled={busy}
+            onChange={(event) => selectWorkspace(event.target.value)}
             value={activeWorkspace?.id ?? ''}
           >
             {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
@@ -520,6 +533,7 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
         )}
         {activeWorkspace && workspaces.length <= 1 && <div className="workspace-name">{activeWorkspace.name}</div>}
         {workspaceRole && <div className="workspace-role">{workspaceRole === 'viewer' ? 'Read-only access' : `${workspaceRole[0].toUpperCase()}${workspaceRole.slice(1)} access`}</div>}
+        {activeWorkspace && <Button appearance="subtle" className="workspace-create" disabled={busy} icon={<AddRegular />} onClick={openWorkspaceForm} type="button">New workspace</Button>}
         <div className="nav-label">WORKSPACE</div>
         <nav aria-label="Main navigation" className="main-nav">
           <Button appearance="subtle" aria-current={activeView === 'projects' ? 'page' : undefined} className={activeView === 'projects' ? 'nav-item selected' : 'nav-item'} icon={<HomeRegular />} onClick={() => setActiveView('projects')} type="button">Dashboard</Button>
@@ -544,10 +558,7 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
         {workspaces.length > 1 && (
           <div className="mobile-workspace">
             <label htmlFor="mobile-workspace">Workspace</label>
-            <Select id="mobile-workspace" onChange={(event) => {
-              const next = workspaces.find((workspace) => workspace.id === event.target.value);
-              if (next) void loadWorkspace(next);
-            }} value={activeWorkspace?.id ?? ''}>
+            <Select disabled={busy} id="mobile-workspace" onChange={(event) => selectWorkspace(event.target.value)} value={activeWorkspace?.id ?? ''}>
               {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
             </Select>
           </div>
@@ -566,9 +577,11 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
                 <h1>Dashboard</h1>
                 <p className="muted">Your projects and tools, together in {activeWorkspace?.name ?? 'your workspace'}.</p>
               </div>
-              {activeWorkspace && (workspaceRole === 'owner' || workspaceRole === 'editor') && (
-                <Button appearance="primary" icon={<AddRegular />} onClick={openProjectForm} ref={newProjectButton} type="button">New project</Button>
-              )}
+              {activeWorkspace && <div className="page-heading-actions">
+                <Button className="mobile-create-workspace" disabled={busy} icon={<AddRegular />} onClick={openWorkspaceForm} type="button">New workspace</Button>
+                {!showWorkspaceForm && (workspaceRole === 'owner' || workspaceRole === 'editor') &&
+                  <Button appearance="primary" icon={<AddRegular />} onClick={openProjectForm} ref={newProjectButton} type="button">New project</Button>}
+              </div>}
             </div>
 
             <WorkspaceInvitations onAccepted={(workspaceId) => void loadDashboard(loginTarget, workspaceId)} />
@@ -578,27 +591,30 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
               <div className="overview-card"><span>PROJECTS</span><strong>{projects.length}</strong><small>Current workspace projects</small></div>
               <div className="overview-card"><span>ACTIVE</span><strong>{projects.filter((project) => project.status === 'active').length}</strong><small>Projects in progress</small></div>
             </div>}
-            <div className="dashboard-section-heading"><h2>Projects</h2><Button appearance="subtle" onClick={() => setActiveView('apps')} type="button">Explore apps →</Button></div>
+            {!showWorkspaceForm && <div className="dashboard-section-heading"><h2>Projects</h2><Button appearance="subtle" onClick={() => setActiveView('apps')} type="button">Explore apps →</Button></div>}
             {showWorkspaceForm ? (
               <form className="create-card" onSubmit={createWorkspace}>
                 <div>
-                  <h2>Create your workspace</h2>
-                  <p className="muted">You will be its owner. You can also accept a workspace invitation above.</p>
+                  <h2>{activeWorkspace ? 'Create another workspace' : 'Create your workspace'}</h2>
+                  <p className="muted">You will be its owner. Your other workspaces will remain separate.</p>
                 </div>
                 <label>
                   Workspace name
-                  <Input autoFocus maxLength={80} onChange={(event) => setWorkspaceName(event.target.value)} required value={workspaceName} />
+                  <Input autoFocus disabled={busy} maxLength={80} onChange={(event) => setWorkspaceName(event.target.value)} required value={workspaceName} />
                 </label>
-                <Button appearance="primary" disabled={busy || !workspaceName.trim()} type="submit">
-                  {busy ? 'Creating…' : 'Create workspace'}
-                </Button>
+                <div className="access-actions">
+                  <Button appearance="primary" disabled={busy || !workspaceName.trim()} type="submit">
+                    {busy ? 'Creating…' : 'Create workspace'}
+                  </Button>
+                  {activeWorkspace && <Button disabled={busy} onClick={() => { setShowWorkspaceForm(false); setWorkspaceName(''); setError(''); }} type="button">Cancel</Button>}
+                </div>
               </form>
             ) : !activeWorkspace ? (
               <div className="empty-state">
                 <div className="empty-icon">⌂</div>
                 <h2>Start with a workspace</h2>
                 <p>Create a workspace to keep projects and tools together.</p>
-                <Button appearance="primary" onClick={() => setShowWorkspaceForm(true)} type="button">Create workspace</Button>
+                <Button appearance="primary" onClick={openWorkspaceForm} type="button">Create workspace</Button>
               </div>
             ) : projects.length === 0 ? (
               <div className="empty-state">

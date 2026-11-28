@@ -146,6 +146,8 @@ The new Platform Administrator is a trusted maintenance role, not a workspace su
 
 ### Workspace invitations and access
 
+Workspace users can create additional workspaces using **New workspace** in the sidebar (on mobile, use the dashboard). The new workspace opens automatically and the creator becomes its owner. Use the workspace selector to switch between owned and joined workspaces; projects, apps and other records remain separate. Creating a workspace is available regardless of the user's role in another workspace.
+
 The recipient creates a CrowBar account, signs in as a workspace user, and shares the ID shown under **Account details** with the workspace owner. The owner selects the workspace, opens **Settings**, and enters that ID under **Manage workspace access**, choosing Editor or Read only. The recipient can refresh **Workspace invitations** on the dashboard and accept or decline, even without an existing workspace. No email or invitation link is sent. Invitations expire seven days after creation; an owner can cancel one or invite the user again after expiration.
 
 Owners can list members, change editor/read-only roles, and remove non-owner members. Owners cannot transfer or remove ownership through this interface. A platform administrator cannot be invited or accept an invitation while holding that role. On an existing installation, apply the fifth migration and refresh the Data API schema cache before using these features. Test migrations on an isolated Neon branch before applying them to production.
