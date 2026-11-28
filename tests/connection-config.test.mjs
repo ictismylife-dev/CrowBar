@@ -19,7 +19,8 @@ test('browser connection validates, persists, and overrides deployment URLs', as
   const values = new Map();
   globalThis.localStorage = {
     getItem: (key) => values.get(key) ?? null,
-    setItem: (key, value) => values.set(key, value)
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key)
   };
   globalThis.testConnectionEnv = {
     VITE_NEON_AUTH_URL: 'https://deployment.example/auth',
@@ -45,6 +46,18 @@ test('browser connection validates, persists, and overrides deployment URLs', as
     const browser = await loadClient();
     assert.equal(browser.connectionConfig.authUrl, 'https://browser.example/auth');
     assert.equal(browser.neon.dataApi.url, 'https://browser.example/rest/v1');
+
+    globalThis.testConnectionEnv.VITE_NEON_DATA_API_URL = '';
+    assert.throws(() => browser.useDeploymentConnection(), /Both deployment service URLs/);
+    assert.equal(values.has('crowbar:connection'), true);
+    globalThis.testConnectionEnv.VITE_NEON_DATA_API_URL = 'https://deployment.example/rest/v1';
+    globalThis.localStorage.removeItem = () => { throw new Error('Storage unavailable'); };
+    assert.throws(() => browser.useDeploymentConnection(), /Storage unavailable/);
+    assert.equal(values.has('crowbar:connection'), true);
+    globalThis.localStorage.removeItem = (key) => values.delete(key);
+    browser.useDeploymentConnection();
+    assert.equal(values.has('crowbar:connection'), false);
+    assert.equal((await loadClient()).connectionConfig.authUrl, 'https://deployment.example/auth');
 
     values.set('crowbar:connection', '{broken');
     const corrupt = await loadClient();

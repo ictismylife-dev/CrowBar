@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import coreMigration from '../db/migrations/0001_crowbar_core.sql?raw';
 import setupMigration from '../db/migrations/0002_installation_setup.sql?raw';
-import { connectionConfig, connectionError, saveConnection } from './client';
+import { connectionConfig, connectionError, saveConnection, useDeploymentConnection } from './client';
 
 type Props = { onCancel?: () => void };
 
@@ -11,6 +11,7 @@ export function ConnectionWizard({ onCancel }: Props) {
   const [dataApiUrl, setDataApiUrl] = useState(connectionConfig?.dataApiUrl ?? '');
   const [migrationsApplied, setMigrationsApplied] = useState(false);
   const [error, setError] = useState(connectionError);
+  const [connectionMethod, setConnectionMethod] = useState<'browser' | 'deployment'>('browser');
 
   function connect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -20,6 +21,16 @@ export function ConnectionWizard({ onCancel }: Props) {
       window.location.reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to save the connection in this browser.');
+    }
+  }
+
+  function connectDeployment() {
+    setError('');
+    try {
+      useDeploymentConnection();
+      window.location.reload();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to use the deployment connection.');
     }
   }
 
@@ -61,8 +72,14 @@ export function ConnectionWizard({ onCancel }: Props) {
         )}
         {step === 2 && (
           <>
-            <h1>Connect this browser</h1>
+            <h1>Choose how to connect</h1>
             <p className="muted">Copy the Auth Base URL from <strong>Settings → Better Auth → Project Info</strong> and the API URL from <strong>Postgres database → Data API → API</strong>. Use only endpoints you trust: your account credentials will be sent to the Auth URL.</p>
+            <fieldset className="connection-method">
+              <legend>Where should the URLs be configured?</legend>
+              <label><input checked={connectionMethod === 'browser'} name="connection-method" onChange={() => { setConnectionMethod('browser'); setError(''); }} type="radio" /> This browser only</label>
+              <label><input checked={connectionMethod === 'deployment'} name="connection-method" onChange={() => { setConnectionMethod('deployment'); setError(''); }} type="radio" /> Configuration file or deployment</label>
+            </fieldset>
+            {connectionMethod === 'browser' ? (
             <form className="form-stack" onSubmit={connect}>
               <label>Neon Auth URL
                 <input autoComplete="url" onChange={(event) => setAuthUrl(event.target.value)} placeholder="https://...neon.tech/.../auth" required type="url" value={authUrl} />
@@ -74,7 +91,20 @@ export function ConnectionWizard({ onCancel }: Props) {
               {error && <p className="error-message" role="alert">{error}</p>}
               <button className="button button-primary button-wide" type="submit">Save and continue to sign in</button>
             </form>
-            <p className="muted setup-followup">After sign-in, authorize the administrator and create or select an owner workspace. Saving URLs does not test the connection.</p>
+            ) : (
+              <>
+                <p className="setup-note">These URLs are public: anyone can inspect them in the built site. Never put passwords, database connection strings, API keys, or other secrets in <code>VITE_*</code> variables. Database access must be protected by grants and row-level security.</p>
+                <ol className="setup-instructions">
+                  <li><strong>Local development:</strong> add the two lines below to <code>.env.local</code> in the project root. If the file exists, preserve its other contents. Restart the Vite development server.</li>
+                  <li><strong>GitHub Pages:</strong> in repository Settings → Secrets and variables → Actions → Variables, create these two variables with the public URLs. Run the Pages workflow again and wait for deployment; a local file does not configure GitHub Pages.</li>
+                </ol>
+                <pre className="setup-config"><code>{'VITE_NEON_AUTH_URL=https://YOUR_AUTH_URL\nVITE_NEON_DATA_API_URL=https://YOUR_DATA_API_URL'}</code></pre>
+                <p className="muted">After restarting or redeploying, reopen this page. If you previously saved URLs in this browser, choose this path again and use the button below to remove that browser override. Other browsers use the deployment URLs unless they have their own override.</p>
+                {error && <p className="error-message setup-error" role="alert">{error}</p>}
+                <button className="button button-primary button-wide" onClick={connectDeployment} type="button">Use deployment configuration</button>
+              </>
+            )}
+            <p className="muted setup-followup">After sign-in, authorize the administrator and create or select an owner workspace. Saving or selecting URLs does not test the connection.</p>
           </>
         )}
         {connectionError && step !== 2 && <p className="error-message setup-error" role="alert">{connectionError}</p>}
