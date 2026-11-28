@@ -9,6 +9,7 @@ The first release focuses on:
 - **App launcher:** a consistent place to open available CrowBar modules and distinguish them from future candidates; AlloCat is not yet integrated.
 - **Project dashboard:** an at-a-glance view of workspace projects, showing each project's name and status with clear navigation into its available modules.
 - **Shared foundation:** workspace membership, identity, authorization, and stable workspace/project IDs that modules use through explicit contracts.
+- **Initial setup:** an operator configures Neon, authorizes a platform setup administrator, and that administrator chooses or creates an owner workspace.
 
 The first release does not attempt to provide task management, chat, billing, or a full reporting suite. Those are potential future modules, not implied commitments.
 
@@ -79,17 +80,45 @@ Neon's Managed Better Auth Organization plugin is currently beta. Do not make Cr
 Requirements: Node.js 22.12 or newer and a Neon branch with Managed Better Auth and the Data API enabled.
 
 1. Create a Neon project/branch, enable Managed Better Auth and the Data API, and configure Neon Auth as the Data API JWT provider.
-2. Apply [`db/migrations/0001_crowbar_core.sql`](./db/migrations/0001_crowbar_core.sql) to that database. The migration enables RLS policies and grants only the table operations needed by the first-release UI.
+2. Apply the migrations in order: [`0001_crowbar_core.sql`](./db/migrations/0001_crowbar_core.sql), then [`0002_installation_setup.sql`](./db/migrations/0002_installation_setup.sql). The migrations enable RLS and grant only the operations needed by the UI. For an existing installation with the first migration already applied, apply only the second.
 3. Copy `.env.example` to `.env.local` and set `VITE_NEON_AUTH_URL` and `VITE_NEON_DATA_API_URL` to the public endpoint URLs shown for the branch. These are service URLs, not a PostgreSQL connection string; never put database credentials or privileged keys in a `VITE_*` variable.
-4. Run `npm install`, `npm run dev`, `npm run lint`, and `npm run build`.
+4. Run `npm install`, `npm run dev`, `npm run lint`, `npm test`, and `npm run build`. The setup authorization test uses an isolated PostgreSQL-compatible PGlite database with a simulated identity; it does not replace testing against Neon Auth and the Data API.
+
+### First-time setup
+
+1. Sign up or sign in with the intended administrator account. If Neon requires email verification, verify the email before signing in. The wizard shows the authenticated user ID.
+2. Through a **trusted database operator connection**, verify that the displayed ID belongs to the intended account and insert it into the administrator table. Replace the placeholder with that exact ID as a safely quoted SQL string:
+
+   ```sql
+   INSERT INTO public.platform_admins (user_id) VALUES ('USER_ID_FROM_WIZARD');
+   ```
+
+   Never enter a database connection string or privileged credential in the browser or a `VITE_*` variable. The administrator cannot self-assign this role through the Data API.
+3. Select **Check authorization**, choose an existing workspace you own or create one, and select **Finish setup**. The completion operation requires both platform administrator authorization and owner membership, and can succeed only once. If a request fails, retry; an already-created workspace can be selected without creating another.
+
+Platform administrator is an installation-setup role, not a workspace superuser. Workspace access remains governed by membership and RLS. Setup is a UI onboarding gate, not a replacement for database authorization: the existing workspace APIs and their RLS policies remain independently available to authenticated users. An operator can add or revoke setup administrators using a trusted database connection; no platform management UI is provided yet.
+
+On an existing deployment, the second migration marks installation setup incomplete without modifying existing workspaces or projects. An operator must authorize an account, and that account must select or create an owned workspace to complete the new wizard.
 
 The browser stores the last successfully loaded dashboard snapshot locally for read-only offline use and clears it on sign-out. Do not use this on a shared device unless its local data is protected. The service worker caches the app shell; it does not cache authenticated API responses.
+
+## GitHub Pages deployment
+
+The workflow in [`.github/workflows/pages.yml`](./.github/workflows/pages.yml) builds and deploys the static app on pushes to `main`. It can also be run manually with **Actions > Deploy to GitHub Pages > Run workflow**. Deployments use the `github-pages` environment and do not apply database migrations.
+
+1. In GitHub repository **Settings > Pages**, choose **GitHub Actions** as the build and deployment source.
+2. In **Settings > Secrets and variables > Actions > Variables**, set `VITE_NEON_AUTH_URL` and `VITE_NEON_DATA_API_URL` to the public URLs for the intended Neon branch. These values are embedded in the publicly downloadable app; never put passwords, connection strings, or privileged keys in them. If both are unset, the site displays setup instructions instead of connecting.
+3. Configure Neon Auth's trusted domains to include `https://ictismylife-dev.github.io`, and complete the database and first-time setup above. Configure production email and verify RLS before exposing real data.
+4. Merge the changes into `main` or run the workflow manually on the intended branch. Once deployed, the expected site URL is <https://ictismylife-dev.github.io/CrowBar/>. Changing a variable requires another workflow run to rebuild the site.
+
+The workflow derives the Pages base path from the repository name. Local development continues to use `/`; to check the Pages build locally, run `npm run build -- --base=/CrowBar/`, `node --test tests/pages-build.test.mjs`, then `npm run preview -- --base=/CrowBar/` and open `/CrowBar/`.
 
 ## Next decisions and work
 
 - Configure production email/OAuth, trusted domains, and Neon branch/Data API settings before launch.
 - Validate the shared entity ownership matrix with future app requirements before adding shared tables or contracts.
 - Validate the project's status vocabulary and the RLS policies against separate workspaces and all three roles.
+- Live-test administrator bootstrap, setup RPC authorization, and workspace isolation against the configured Neon branch before launch.
 - Add member invitations after the initial workspace and authorization model is validated.
 - Defer the full AlloCat audit, offline-behavior decision, and opt-in migration specification until integration is explicitly resumed.
 

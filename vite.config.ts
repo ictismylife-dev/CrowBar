@@ -15,10 +15,10 @@ export default defineConfig({
         theme_color: '#111827',
         background_color: '#f4f6fb',
         display: 'standalone',
-        start_url: '/',
+        start_url: './',
         icons: [
           {
-            src: '/crowbar.svg',
+            src: './crowbar.svg',
             sizes: 'any',
             type: 'image/svg+xml',
             purpose: 'any'

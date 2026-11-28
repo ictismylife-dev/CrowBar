@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { createClient } from '@neon/neon-js';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { neon } from './client';
+import { SetupWizard } from './SetupWizard';
 
 type User = {
   id: string;
@@ -27,14 +28,6 @@ type DashboardCache = {
   savedAt: string;
 };
 
-const authUrl = import.meta.env.VITE_NEON_AUTH_URL?.trim();
-const dataApiUrl = import.meta.env.VITE_NEON_DATA_API_URL?.trim();
-const neon = authUrl && dataApiUrl
-  ? createClient({
-      auth: { url: authUrl },
-      dataApi: { url: dataApiUrl }
-    })
-  : null;
 const cacheKey = (userId: string) => `crowbar:dashboard:${userId}`;
 
 const projectStatuses: ProjectStatus[] = ['planned', 'active', 'on_hold', 'completed'];
@@ -127,7 +120,9 @@ function AuthPanel({ onAuthenticated }: { onAuthenticated: (user: User) => void 
       const session = await neon.auth.getSession();
       const user = session.data?.user;
       if (!user?.id || !user.email) {
-        setError('Authentication succeeded, but no user session was returned. Please sign in again.');
+        setError(mode === 'sign-up'
+          ? 'Your account was created. If email verification is enabled, verify your email, then sign in.'
+          : 'Authentication succeeded, but no user session was returned. Please sign in again.');
         return;
       }
       onAuthenticated({ id: user.id, email: user.email });
@@ -193,7 +188,7 @@ function AuthPanel({ onAuthenticated }: { onAuthenticated: (user: User) => void 
 function Brand() {
   return (
     <div className="brand">
-      <img alt="" height="40" src="/crowbar.svg" width="40" />
+      <img alt="" height="40" src={`${import.meta.env.BASE_URL}crowbar.svg`} width="40" />
       <span>CrowBar</span>
     </div>
   );
@@ -207,6 +202,8 @@ function App() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [offlineSnapshot, setOfflineSnapshot] = useState<DashboardCache | null>(null);
   const [loading, setLoading] = useState(true);
+  const [setupState, setSetupState] = useState<'checking' | 'required' | 'complete' | 'error'>('checking');
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [workspaceName, setWorkspaceName] = useState('');
@@ -216,8 +213,6 @@ function App() {
   const [showProjectForm, setShowProjectForm] = useState(false);
   const [activeView, setActiveView] = useState<'projects' | 'apps'>('projects');
   const workspaceLoadId = useRef(0);
-
-  const configured = useMemo(() => Boolean(neon), []);
 
   const loadWorkspace = useCallback(async (workspace: Workspace, currentUser: User) => {
     if (!neon) return;
@@ -269,11 +264,24 @@ function App() {
     }
   }, []);
 
-  const loadDashboard = useCallback(async (currentUser: User) => {
+  const loadDashboard = useCallback(async (currentUser: User, preferredWorkspaceId?: string) => {
     if (!neon) return;
     setLoading(true);
+    setSetupState('checking');
     setError('');
     try {
+      const setupResult = await neon.rpc('get_installation_status');
+      if (setupResult.error) throw new Error(`Unable to check installation setup: ${setupResult.error.message}`);
+      const status = setupResult.data?.[0];
+      if (!status || typeof status.setup_complete !== 'boolean' || typeof status.is_platform_admin !== 'boolean') {
+        throw new Error('Installation setup returned an invalid status. Check that all migrations have been applied.');
+      }
+      setIsPlatformAdmin(status.is_platform_admin);
+      if (!status.setup_complete) {
+        setSetupState('required');
+        return;
+      }
+      setSetupState('complete');
       const result = await neon
         .from('workspaces')
         .select('id,name')
@@ -293,17 +301,20 @@ function App() {
         return;
       }
       const cached = readCache(currentUser.id);
-      const selected = rows.find((workspace) => workspace.id === cached?.workspace.id) ?? rows[0];
+      const selected = rows.find((workspace) => workspace.id === preferredWorkspaceId)
+        ?? rows.find((workspace) => workspace.id === cached?.workspace.id) ?? rows[0];
       await loadWorkspace(selected, currentUser);
     } catch (cause) {
       const cached = readCache(currentUser.id);
       if (!navigator.onLine && cached) {
+        setSetupState('complete');
         setWorkspaces([cached.workspace]);
         setActiveWorkspace(cached.workspace);
         setWorkspaceRole(null);
         setProjects(cached.projects);
         setOfflineSnapshot(cached);
       } else {
+        setSetupState('error');
         setError(cause instanceof Error ? cause.message : 'Unable to load your workspaces.');
       }
     } finally {
@@ -357,6 +368,8 @@ function App() {
       setWorkspaceRole(null);
       setProjects([]);
       setOfflineSnapshot(null);
+      setSetupState('checking');
+      setIsPlatformAdmin(false);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to sign out.');
     }
@@ -423,7 +436,7 @@ function App() {
     }
   }
 
-  if (!configured) {
+  if (!neon) {
     return (
       <main className="auth-page">
         <section className="auth-card setup-card">
@@ -431,10 +444,11 @@ function App() {
           <p className="eyebrow">SETUP REQUIRED</p>
           <h1>Connect CrowBar to Neon</h1>
           <p className="muted">
-            Add <code>VITE_NEON_AUTH_URL</code> and <code>VITE_NEON_DATA_API_URL</code> to your local
-            environment, enable Neon Managed Better Auth and the Data API for that branch, then apply the migration in
-            <code> db/migrations</code>.
+            First, an operator must enable Neon Auth and the Data API, apply both database migrations, and configure
+            <code> VITE_NEON_AUTH_URL</code> and <code>VITE_NEON_DATA_API_URL</code> for this deployment.
+            These are public service URLs, not database credentials. Restart or redeploy CrowBar after configuring them.
           </p>
+          <p>Then sign in to authorize the platform administrator and set up the first workspace. See the README for operator instructions.</p>
         </section>
       </main>
     );
@@ -454,6 +468,25 @@ function App() {
         }} />
       </>
     );
+  }
+
+  if (setupState === 'error') {
+    return (
+      <main className="auth-page">
+        <section className="auth-card">
+          <Brand />
+          <h1>Unable to check setup</h1>
+          <p className="error-message" role="alert">{error}</p>
+          <p className="muted">Check the Neon connection and confirm both migrations have been applied.</p>
+          <button className="button button-primary" onClick={() => void loadDashboard(user)} type="button">Try again</button>{' '}
+          <button className="text-button" onClick={() => void signOut()} type="button">Sign out</button>
+        </section>
+      </main>
+    );
+  }
+
+  if (setupState === 'required') {
+    return <SetupWizard email={user.email} externalError={error} isAdmin={isPlatformAdmin} onRefresh={(workspaceId) => void loadDashboard(user, workspaceId)} onSignOut={() => void signOut()} userId={user.id} />;
   }
 
   return (
@@ -477,7 +510,7 @@ function App() {
         {activeWorkspace && workspaces.length <= 1 && <div className="workspace-name">{activeWorkspace.name}</div>}
         <nav aria-label="Main navigation" className="main-nav">
           <button className={activeView === 'projects' ? 'nav-item selected' : 'nav-item'} onClick={() => setActiveView('projects')} type="button">
-            <span className="nav-icon">▦</span> Projects
+            <span className="nav-icon">▦</span> Dashboard
           </button>
           <button className={activeView === 'apps' ? 'nav-item selected' : 'nav-item'} onClick={() => setActiveView('apps')} type="button">
             <span className="nav-icon">⌘</span> Apps
@@ -493,13 +526,24 @@ function App() {
       <main className="main-content">
         <header className="topbar">
           <div className="mobile-brand"><Brand /></div>
-          <div className="breadcrumb">Workspace <span>/</span> {activeView === 'projects' ? 'Projects' : 'Apps'}</div>
+          <div className="breadcrumb">Workspace <span>/</span> {activeView === 'projects' ? 'Dashboard' : 'Apps'}</div>
           <div className="topbar-actions">
             {offlineSnapshot && <span className="offline-pill">Offline snapshot</span>}
             <button className="icon-button mobile-signout" onClick={() => void signOut()} type="button">Sign out</button>
           </div>
         </header>
 
+        {workspaces.length > 1 && (
+          <div className="mobile-workspace">
+            <label htmlFor="mobile-workspace">Workspace</label>
+            <select id="mobile-workspace" onChange={(event) => {
+              const next = workspaces.find((workspace) => workspace.id === event.target.value);
+              if (next) void loadWorkspace(next, user);
+            }} value={activeWorkspace?.id ?? ''}>
+              {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
+            </select>
+          </div>
+        )}
         {error && <div className="inline-error" role="alert">{error}</div>}
         {offlineSnapshot && (
           <div className="offline-notice" role="status">
@@ -512,8 +556,8 @@ function App() {
             <div className="page-heading">
               <div>
                 <p className="eyebrow">OVERVIEW</p>
-                <h1>Projects</h1>
-                <p className="muted">A clear view of the work in this workspace.</p>
+                <h1>Dashboard</h1>
+                <p className="muted">Your projects and tools, together in {activeWorkspace?.name ?? 'your workspace'}.</p>
               </div>
               {activeWorkspace && !offlineSnapshot && (workspaceRole === 'owner' || workspaceRole === 'editor') && (
                 <button className="button button-primary" onClick={() => setShowProjectForm(true)} type="button">
@@ -522,6 +566,7 @@ function App() {
               )}
             </div>
 
+            <div className="dashboard-section-heading"><h2>Projects</h2><button className="text-button" onClick={() => setActiveView('apps')} type="button">Explore apps →</button></div>
             {showWorkspaceForm ? (
               <form className="create-card" onSubmit={createWorkspace}>
                 <div>
@@ -619,7 +664,7 @@ function App() {
       </main>
 
       <nav aria-label="Mobile navigation" className="mobile-nav">
-        <button className={activeView === 'projects' ? 'mobile-nav-item selected' : 'mobile-nav-item'} onClick={() => setActiveView('projects')} type="button"><span>▦</span>Projects</button>
+        <button className={activeView === 'projects' ? 'mobile-nav-item selected' : 'mobile-nav-item'} onClick={() => setActiveView('projects')} type="button"><span>▦</span>Dashboard</button>
         <button className={activeView === 'apps' ? 'mobile-nav-item selected' : 'mobile-nav-item'} onClick={() => setActiveView('apps')} type="button"><span>⌘</span>Apps</button>
       </nav>
     </div>
