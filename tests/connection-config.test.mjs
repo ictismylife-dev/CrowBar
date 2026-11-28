@@ -63,6 +63,18 @@ test('browser connection validates, persists, and overrides deployment URLs', as
     const corrupt = await loadClient();
     assert.equal(corrupt.neon, null);
     assert.match(corrupt.connectionError, /Unable to read the saved connection/);
+    assert.equal(corrupt.hasBrowserConnection, true);
+
+    values.set('crowbar:theme', 'light');
+    values.set('crowbar:dashboard:test', 'snapshot');
+    globalThis.localStorage.removeItem = () => { throw new Error('Storage unavailable'); };
+    assert.throws(() => corrupt.resetBrowserConnection(), /Storage unavailable/);
+    assert.equal(values.get('crowbar:connection'), '{broken');
+    globalThis.localStorage.removeItem = (key) => values.delete(key);
+    corrupt.resetBrowserConnection();
+    assert.equal(values.has('crowbar:connection'), false);
+    assert.equal(values.get('crowbar:theme'), 'light');
+    assert.equal(values.get('crowbar:dashboard:test'), 'snapshot');
 
     globalThis.localStorage.setItem = () => { throw new Error('Storage unavailable'); };
     assert.throws(() => deployment.saveConnection({

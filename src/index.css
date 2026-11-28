@@ -64,6 +64,8 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); }
 .setup-checkbox input { flex: 0 0 auto; min-height: auto; margin: 3px 0 0; width: auto; }
 .setup-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
 .setup-followup { margin-top: 20px; }
+.setup-reset { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 16px; }
+.setup-reset .setup-actions { margin-top: 0; }
 .connection-method { border: 1px solid var(--line); border-radius: 9px; display: grid; gap: 10px; margin: 0 0 20px; padding: 14px; }
 .connection-method legend { color: var(--ink); font-size: 12px; font-weight: 700; padding: 0 4px; }
 .connection-method label { align-items: center; color: var(--ink); display: flex; font-size: 13px; gap: 9px; }

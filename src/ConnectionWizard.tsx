@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import coreMigration from '../db/migrations/0001_crowbar_core.sql?raw';
 import setupMigration from '../db/migrations/0002_installation_setup.sql?raw';
-import { connectionConfig, connectionError, saveConnection, useDeploymentConnection } from './client';
+import { connectionConfig, connectionError, hasBrowserConnection, resetBrowserConnection, saveConnection, useDeploymentConnection } from './client';
 
 type Props = { onCancel?: () => void };
 
@@ -12,6 +12,9 @@ export function ConnectionWizard({ onCancel }: Props) {
   const [migrationsApplied, setMigrationsApplied] = useState(false);
   const [error, setError] = useState(connectionError);
   const [connectionMethod, setConnectionMethod] = useState<'browser' | 'deployment'>('browser');
+  const [hasSavedConnection, setHasSavedConnection] = useState(hasBrowserConnection);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [wasReset, setWasReset] = useState(false);
 
   function connect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -31,6 +34,23 @@ export function ConnectionWizard({ onCancel }: Props) {
       window.location.reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to use the deployment connection.');
+    }
+  }
+
+  function resetConnection() {
+    setError('');
+    try {
+      resetBrowserConnection();
+      setAuthUrl('');
+      setDataApiUrl('');
+      setMigrationsApplied(false);
+      setConnectionMethod('browser');
+      setHasSavedConnection(false);
+      setConfirmReset(false);
+      setWasReset(true);
+      setStep(0);
+    } catch (cause) {
+      setError(cause instanceof Error ? `Unable to reset the browser connection: ${cause.message}` : 'Unable to reset the browser connection.');
     }
   }
 
@@ -55,6 +75,22 @@ export function ConnectionWizard({ onCancel }: Props) {
               <li>In Neon Auth, add this site's origin <code>{window.location.origin}</code> to the trusted domains. Enable email/password sign-in.</li>
             </ol>
             <p className="setup-note">Never enter a PostgreSQL connection string, database password, or API key in CrowBar. You will only need the two public service URLs.</p>
+            {wasReset && <p className="setup-note" role="status">Browser connection cleared. Start the wizard again. If you reload before finishing, any deployment configuration will be used.</p>}
+            {hasSavedConnection && (
+              <div className="setup-reset">
+                {!confirmReset ? (
+                  <button className="text-button" onClick={() => setConfirmReset(true)} type="button">Reset browser connection</button>
+                ) : (
+                  <>
+                    <p>Remove the saved URLs from this browser and restart the wizard? Database data, accounts, sessions, and deployment settings will not be changed.</p>
+                    <div className="setup-actions">
+                      <button className="button button-quiet" onClick={() => setConfirmReset(false)} type="button">Keep connection</button>
+                      <button className="button button-primary" onClick={resetConnection} type="button">Reset and restart</button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
           </>
         )}
         {step === 1 && (
@@ -107,11 +143,11 @@ export function ConnectionWizard({ onCancel }: Props) {
             <p className="muted setup-followup">After sign-in, authorize the administrator and create or select an owner workspace. Saving or selecting URLs does not test the connection.</p>
           </>
         )}
-        {connectionError && step !== 2 && <p className="error-message setup-error" role="alert">{connectionError}</p>}
+        {error && step !== 2 && <p className="error-message setup-error" role="alert">{error}</p>}
         <div className="setup-actions">
           {step > 0 && <button className="button button-quiet" onClick={() => setStep(step - 1)} type="button">Back</button>}
           {step < 2 && <button className="button button-primary" disabled={step === 1 && !migrationsApplied} onClick={() => setStep(step + 1)} type="button">Continue</button>}
-          {onCancel && <button className="text-button" onClick={onCancel} type="button">Cancel</button>}
+          {onCancel && !wasReset && <button className="text-button" onClick={onCancel} type="button">Cancel</button>}
         </div>
       </section>
     </main>
