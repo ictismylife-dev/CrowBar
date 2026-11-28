@@ -2,12 +2,32 @@
 
 CrowBar is a mobile-first project-management hub that brings focused tools into one shared workspace. The initial release is intentionally a small hub, not a full project-management suite.
 
+## Current version
+
+- Sign up or sign in with Neon Auth, then create or select a workspace.
+- Complete the initial setup wizard with an operator-authorized platform administrator and a workspace owner.
+- View projects and their statuses on the dashboard; workspace owners and editors can create projects.
+- Browse the app launcher. AlloCat is listed as a future module and is **not integrated**.
+- Use the responsive PWA shell and a recently saved, read-only dashboard snapshot when offline and a session can be restored.
+- Deploy the static frontend to GitHub Pages; Neon provides authentication and data services.
+
+CrowBar is an early version. Workspace invitations and platform administration UI are not implemented, and Neon authentication, setup, and row-level security still need live integration testing before production use.
+
+## Getting started
+
+| Goal | Start here |
+| --- | --- |
+| Run locally | [Local development](#local-development) |
+| Set up the first administrator and workspace | [First-time setup](#first-time-setup) |
+| Publish to GitHub Pages | [GitHub Pages deployment](#github-pages-deployment) |
+| Understand shared data and future modules | [Proposed shared data ownership matrix](#proposed-shared-data-ownership-matrix) |
+
 ## Initial product scope
 
 The first release focuses on:
 
-- **App launcher:** a consistent place to open available CrowBar modules and distinguish them from future candidates; AlloCat is not yet integrated.
-- **Project dashboard:** an at-a-glance view of workspace projects, showing each project's name and status with clear navigation into its available modules.
+- **App launcher:** a place for CrowBar modules and future candidates; no modules are integrated yet.
+- **Project dashboard:** an at-a-glance view of workspace projects, showing each project's name and status.
 - **Shared foundation:** workspace membership, identity, authorization, and stable workspace/project IDs that modules use through explicit contracts.
 - **Initial setup:** an operator configures Neon, authorizes a platform setup administrator, and that administrator chooses or creates an owner workspace.
 
@@ -82,7 +102,23 @@ Requirements: Node.js 22.12 or newer and a Neon branch with Managed Better Auth 
 1. Create a Neon project/branch, enable Managed Better Auth and the Data API, and configure Neon Auth as the Data API JWT provider.
 2. Apply the migrations in order: [`0001_crowbar_core.sql`](./db/migrations/0001_crowbar_core.sql), then [`0002_installation_setup.sql`](./db/migrations/0002_installation_setup.sql). The migrations enable RLS and grant only the operations needed by the UI. For an existing installation with the first migration already applied, apply only the second.
 3. Copy `.env.example` to `.env.local` and set `VITE_NEON_AUTH_URL` and `VITE_NEON_DATA_API_URL` to the public endpoint URLs shown for the branch. These are service URLs, not a PostgreSQL connection string; never put database credentials or privileged keys in a `VITE_*` variable.
-4. Run `npm install`, `npm run dev`, `npm run lint`, `npm test`, and `npm run build`. The setup authorization test uses an isolated PostgreSQL-compatible PGlite database with a simulated identity; it does not replace testing against Neon Auth and the Data API.
+4. Install dependencies and start the development server:
+
+   ```sh
+   npm install
+   npm run dev
+   ```
+
+   Open the URL printed by Vite. Without both Neon URLs, CrowBar shows the connection setup instructions.
+5. In another terminal, run the checks:
+
+   ```sh
+   npm run lint
+   npm test
+   npm run build
+   ```
+
+   The setup authorization test uses an isolated PostgreSQL-compatible PGlite database with a simulated identity; it does not replace testing against Neon Auth and the Data API.
 
 ### First-time setup
 
@@ -100,7 +136,7 @@ Platform administrator is an installation-setup role, not a workspace superuser.
 
 On an existing deployment, the second migration marks installation setup incomplete without modifying existing workspaces or projects. An operator must authorize an account, and that account must select or create an owned workspace to complete the new wizard.
 
-The browser stores the last successfully loaded dashboard snapshot locally for read-only offline use and clears it on sign-out. Do not use this on a shared device unless its local data is protected. The service worker caches the app shell; it does not cache authenticated API responses.
+The browser stores the last successfully loaded dashboard snapshot locally for read-only offline use and clears it on sign-out. Offline access depends on restoring an existing session; it does not provide offline sign-in. Do not use this on a shared device unless its local data is protected. The service worker caches the app shell; it does not cache authenticated API responses.
 
 ## GitHub Pages deployment
 
@@ -123,3 +159,7 @@ The workflow derives the Pages base path from the repository name. Local develop
 - Defer the full AlloCat audit, offline-behavior decision, and opt-in migration specification until integration is explicitly resumed.
 
 The first CrowBar data model stays small: a workspace, its members, and projects with name/status. AlloCat is only represented as a planned module in this first slice; its code, data, and workflows have not been migrated. CrowBar must not inherit AlloCat's current public-access policies or UI-only account model.
+
+## License
+
+CrowBar is licensed under the [Apache License 2.0](./LICENSE).
