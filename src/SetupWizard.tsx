@@ -89,7 +89,7 @@ export function SetupWizard({ userId, email, isAdmin, externalError, onRefresh, 
   return (
     <main className="auth-page">
       <section className="auth-card setup-wizard">
-        <div className="brand"><img alt="" height="40" src={`${import.meta.env.BASE_URL}crowbar.svg`} width="40" /><span>CrowBar</span></div>
+        <div className="brand"><img alt="" height="40" src={`${import.meta.env.BASE_URL}crowbar-192.png`} width="40" /><span>CrowBar</span></div>
         <p className="eyebrow">INITIAL SETUP</p>
         <h1>{isAdmin ? 'Set up your workspace' : 'Authorize the administrator'}</h1>
         <ol className="setup-steps" aria-label="Setup progress">
