@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Button, Input } from '@fluentui/react-components';
 import { connectionConfig, hasBrowserConnection, neon } from './client';
 
 type Admin = { user_id: string; created_at: string };
@@ -133,7 +134,7 @@ export function PlatformConsole({ userId, email, onChangeConnection, onSignOut }
             ['users', 'Users'], ['workspaces', 'Workspaces'],
             ['administrators', 'Administrators'], ['connection', 'Connection']
           ] as const).map(([key, label]) => (
-            <button aria-pressed={view === key} className={view === key ? 'selected' : ''} key={key} onClick={() => { setError(''); setView(key); }} type="button">{label}</button>
+            <Button appearance={view === key ? 'secondary' : 'subtle'} aria-pressed={view === key} className={view === key ? 'selected' : ''} key={key} onClick={() => { setError(''); setView(key); }} type="button">{label}</Button>
           ))}
         </nav>
         {error && <p className="error-message setup-error" role="alert">{error}</p>}
@@ -160,7 +161,7 @@ export function PlatformConsole({ userId, email, onChangeConnection, onSignOut }
           <p>The Data API responded when setup status was checked, and platform setup is complete. Sign-in confirms that Auth responded; this is not a continuous health check.</p>
           <p className="muted">Configuration source: {hasBrowserConnection ? 'this browser' : 'deployment'}. Changes here affect only this browser.</p>
           <p className="muted admin-connection">Auth: {connectionConfig?.authUrl}<br />Data API: {connectionConfig?.dataApiUrl}</p>
-          <button className="button button-quiet" onClick={onChangeConnection} type="button">Change connection</button>
+          <Button onClick={onChangeConnection} type="button">Change connection</Button>
         </div>}
         {view === 'administrators' && <div className="setup-form">
           <h2>Platform administrators</h2>
@@ -171,7 +172,7 @@ export function PlatformConsole({ userId, email, onChangeConnection, onSignOut }
                 <li key={admin.user_id}>
                   <code>{admin.user_id}</code>
                   {admin.user_id === userId ? <span>Current account</span> : (
-                    <button className="text-button" disabled={busy} onClick={() => void removeAdmin(admin.user_id)} type="button">Remove</button>
+                    <Button appearance="subtle" disabled={busy} onClick={() => void removeAdmin(admin.user_id)} type="button">Remove</Button>
                   )}
                 </li>
               ))}
@@ -179,12 +180,12 @@ export function PlatformConsole({ userId, email, onChangeConnection, onSignOut }
           )}
           <form className="form-stack" onSubmit={(event) => void addAdmin(event)}>
             <label>User ID
-              <input onChange={(event) => setTargetId(event.target.value)} required value={targetId} />
+              <Input onChange={(event) => setTargetId(event.target.value)} required value={targetId} />
             </label>
-            <button className="button button-primary" disabled={busy || !targetId.trim()} type="submit">Add administrator</button>
+            <Button appearance="primary" disabled={busy || !targetId.trim()} type="submit">Add administrator</Button>
           </form>
         </div>}
-        <button className="text-button setup-signout" onClick={onSignOut} type="button">Sign out</button>
+        <Button appearance="subtle" className="setup-signout" onClick={onSignOut} type="button">Sign out</Button>
       </section>
     </main>
   );

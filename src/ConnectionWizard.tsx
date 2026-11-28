@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Button, Checkbox, Input, Radio, RadioGroup } from '@fluentui/react-components';
 import coreMigration from '../db/migrations/0001_crowbar_core.sql?raw';
 import setupMigration from '../db/migrations/0002_installation_setup.sql?raw';
 import maintenanceMigration from '../db/migrations/0003_platform_maintenance.sql?raw';
@@ -83,13 +84,13 @@ export function ConnectionWizard({ onCancel }: Props) {
             {hasSavedConnection && (
               <div className="setup-reset">
                 {!confirmReset ? (
-                  <button className="text-button" onClick={() => setConfirmReset(true)} type="button">Reset browser connection</button>
+                  <Button appearance="subtle" onClick={() => setConfirmReset(true)} type="button">Reset browser connection</Button>
                 ) : (
                   <>
                     <p>Remove the saved URLs from this browser and restart the wizard? Database data, accounts, sessions, and deployment settings will not be changed.</p>
                     <div className="setup-actions">
-                      <button className="button button-quiet" onClick={() => setConfirmReset(false)} type="button">Keep connection</button>
-                      <button className="button button-primary" onClick={resetConnection} type="button">Reset and restart</button>
+                      <Button onClick={() => setConfirmReset(false)} type="button">Keep connection</Button>
+                      <Button appearance="primary" onClick={resetConnection} type="button">Reset and restart</Button>
                     </div>
                   </>
                 )}
@@ -110,7 +111,7 @@ export function ConnectionWizard({ onCancel }: Props) {
               <li><a download="0006_workspace_apps.sql" href={`data:text/plain;charset=utf-8,${encodeURIComponent(appsMigration)}`}>Download workspace apps migration</a> and run it.</li>
               <li>In <strong>Postgres database → Data API</strong>, select <strong>Refresh schema cache</strong>.</li>
             </ol>
-            <label className="setup-checkbox"><input checked={migrationsApplied} onChange={(event) => setMigrationsApplied(event.target.checked)} type="checkbox" /> The required migrations have been applied successfully.</label>
+            <Checkbox checked={migrationsApplied} className="setup-checkbox" label="The required migrations have been applied successfully." onChange={(_, data) => setMigrationsApplied(data.checked === true)} />
             <p className="muted">CrowBar cannot apply or verify these migrations before sign-in. If the SQL editor reports an error, resolve it before continuing.</p>
           </>
         )}
@@ -120,20 +121,25 @@ export function ConnectionWizard({ onCancel }: Props) {
             <p className="muted">Copy the Auth Base URL from <strong>Settings → Better Auth → Project Info</strong> and the API URL from <strong>Postgres database → Data API → API</strong>. Use only endpoints you trust: your account credentials will be sent to the Auth URL.</p>
             <fieldset className="connection-method">
               <legend>Where should the URLs be configured?</legend>
-              <label><input checked={connectionMethod === 'browser'} name="connection-method" onChange={() => { setConnectionMethod('browser'); setError(''); }} type="radio" /> This browser only</label>
-              <label><input checked={connectionMethod === 'deployment'} name="connection-method" onChange={() => { setConnectionMethod('deployment'); setError(''); }} type="radio" /> Configuration file or deployment</label>
+              <RadioGroup onChange={(_, data) => {
+                if (data.value === 'browser' || data.value === 'deployment') setConnectionMethod(data.value);
+                setError('');
+              }} value={connectionMethod}>
+                <Radio label="This browser only" value="browser" />
+                <Radio label="Configuration file or deployment" value="deployment" />
+              </RadioGroup>
             </fieldset>
             {connectionMethod === 'browser' ? (
             <form className="form-stack" onSubmit={connect}>
               <label>Neon Auth URL
-                <input autoComplete="url" onChange={(event) => setAuthUrl(event.target.value)} placeholder="https://...neon.tech/.../auth" required type="url" value={authUrl} />
+                <Input autoComplete="url" onChange={(event) => setAuthUrl(event.target.value)} placeholder="https://...neon.tech/.../auth" required type="url" value={authUrl} />
               </label>
               <label>Neon Data API URL
-                <input autoComplete="url" onChange={(event) => setDataApiUrl(event.target.value)} placeholder="https://...neon.tech/.../rest/v1" required type="url" value={dataApiUrl} />
+                <Input autoComplete="url" onChange={(event) => setDataApiUrl(event.target.value)} placeholder="https://...neon.tech/.../rest/v1" required type="url" value={dataApiUrl} />
               </label>
               <p className="setup-note">The URLs are saved only in this browser and override deployment URLs here. Other browsers must configure their own URLs unless the deployment provides them.</p>
               {error && <p className="error-message" role="alert">{error}</p>}
-              <button className="button button-primary button-wide" type="submit">Save and continue to sign in</button>
+              <Button appearance="primary" className="button-wide" type="submit">Save and continue to sign in</Button>
             </form>
             ) : (
               <>
@@ -145,7 +151,7 @@ export function ConnectionWizard({ onCancel }: Props) {
                 <pre className="setup-config"><code>{'VITE_NEON_AUTH_URL=https://YOUR_AUTH_URL\nVITE_NEON_DATA_API_URL=https://YOUR_DATA_API_URL'}</code></pre>
                 <p className="muted">After restarting or redeploying, reopen this page. If you previously saved URLs in this browser, choose this path again and use the button below to remove that browser override. Other browsers use the deployment URLs unless they have their own override.</p>
                 {error && <p className="error-message setup-error" role="alert">{error}</p>}
-                <button className="button button-primary button-wide" onClick={connectDeployment} type="button">Use deployment configuration</button>
+                <Button appearance="primary" className="button-wide" onClick={connectDeployment} type="button">Use deployment configuration</Button>
               </>
             )}
             <p className="muted setup-followup">After sign-in, authorize the platform administrator and finish setup. A separate user can create the first workspace. Saving or selecting URLs does not test the connection.</p>
@@ -153,9 +159,9 @@ export function ConnectionWizard({ onCancel }: Props) {
         )}
         {error && step !== 2 && <p className="error-message setup-error" role="alert">{error}</p>}
         <div className="setup-actions">
-          {step > 0 && <button className="button button-quiet" onClick={() => setStep(step - 1)} type="button">Back</button>}
-          {step < 2 && <button className="button button-primary" disabled={step === 1 && !migrationsApplied} onClick={() => setStep(step + 1)} type="button">Continue</button>}
-          {onCancel && !wasReset && <button className="text-button" onClick={onCancel} type="button">Cancel</button>}
+          {step > 0 && <Button onClick={() => setStep(step - 1)} type="button">Back</Button>}
+          {step < 2 && <Button appearance="primary" disabled={step === 1 && !migrationsApplied} onClick={() => setStep(step + 1)} type="button">Continue</Button>}
+          {onCancel && !wasReset && <Button appearance="subtle" onClick={onCancel} type="button">Cancel</Button>}
         </div>
       </section>
     </main>

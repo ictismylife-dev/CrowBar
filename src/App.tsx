@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { Badge, Button, Card, Dialog, DialogBody, DialogSurface, DialogTitle, Input, Select } from '@fluentui/react-components';
+import { AddRegular, AppsRegular, HomeRegular, SignOutRegular } from '@fluentui/react-icons';
 import { neon } from './client';
 import { ConnectionWizard } from './ConnectionWizard';
 import { SetupWizard } from './SetupWizard';
@@ -99,9 +101,9 @@ function AuthPanel({ onAuthenticated, onChangeConnection }: { onAuthenticated: (
         <Brand />
         <div className="login-choice" role="group" aria-label="Sign-in destination">
           {(['user', 'admin'] as const).map((choice) => (
-            <button aria-pressed={target === choice} className={target === choice ? 'selected' : ''} key={choice} onClick={() => { setTarget(choice); setMode('sign-in'); setError(''); }} type="button">
+            <Button appearance={target === choice ? 'secondary' : 'subtle'} aria-pressed={target === choice} className={target === choice ? 'selected' : ''} key={choice} onClick={() => { setTarget(choice); setMode('sign-in'); setError(''); }} type="button">
               {choice === 'user' ? 'Workspace user' : 'Platform admin'}
-            </button>
+            </Button>
           ))}
         </div>
         <p className="eyebrow">{target === 'admin' ? 'PLATFORM MAINTENANCE' : 'YOUR PROJECT WORKSPACE'}</p>
@@ -110,7 +112,7 @@ function AuthPanel({ onAuthenticated, onChangeConnection }: { onAuthenticated: (
         <form className="form-stack" onSubmit={submit}>
           <label>
             Email
-            <input
+            <Input
               autoComplete="email"
               onChange={(event) => setEmail(event.target.value)}
               required
@@ -120,7 +122,7 @@ function AuthPanel({ onAuthenticated, onChangeConnection }: { onAuthenticated: (
           </label>
           <label>
             Password
-            <input
+            <Input
               autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'}
               minLength={8}
               onChange={(event) => setPassword(event.target.value)}
@@ -130,13 +132,13 @@ function AuthPanel({ onAuthenticated, onChangeConnection }: { onAuthenticated: (
             />
           </label>
           {error && <p className="error-message" role="alert">{error}</p>}
-          <button className="button button-primary button-wide" disabled={busy} type="submit">
+          <Button appearance="primary" className="button-wide" disabled={busy} type="submit">
             {busy ? 'Please wait…' : mode === 'sign-in' ? 'Sign in' : 'Create account'}
-          </button>
+          </Button>
         </form>
         {target === 'user' && <p className="auth-switch">
           {mode === 'sign-in' ? 'New to CrowBar?' : 'Already have an account?'}{' '}
-          <button
+          <Button appearance="subtle"
             className="text-button"
             onClick={() => {
               setError('');
@@ -145,9 +147,9 @@ function AuthPanel({ onAuthenticated, onChangeConnection }: { onAuthenticated: (
             type="button"
           >
             {mode === 'sign-in' ? 'Create account' : 'Sign in'}
-          </button>
+          </Button>
         </p>}
-        <p className="auth-switch"><button className="text-button" onClick={onChangeConnection} type="button">Change connection</button></p>
+        <p className="auth-switch"><Button appearance="subtle" onClick={onChangeConnection} type="button">Change connection</Button></p>
       </section>
     </main>
   );
@@ -183,6 +185,21 @@ function App() {
   const [showProjectForm, setShowProjectForm] = useState(false);
   const [activeView, setActiveView] = useState<'projects' | 'apps'>('projects');
   const workspaceLoadId = useRef(0);
+  const projectTrigger = useRef<HTMLButtonElement | null>(null);
+  const newProjectButton = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!showProjectForm && projectTrigger.current) {
+      const target = projectTrigger.current.isConnected ? projectTrigger.current : newProjectButton.current;
+      projectTrigger.current = null;
+      target?.focus();
+    }
+  }, [showProjectForm]);
+
+  function openProjectForm(event: MouseEvent<HTMLButtonElement>) {
+    projectTrigger.current = event.currentTarget;
+    setShowProjectForm(true);
+  }
 
   const loadWorkspace = useCallback(async (workspace: Workspace) => {
     if (!neon) return;
@@ -408,9 +425,9 @@ function App() {
           <h1>Unable to check setup</h1>
           <p className="error-message" role="alert">{error}</p>
           <p className="muted">Check the Neon connection and confirm all migrations have been applied.</p>
-          <button className="button button-primary" onClick={() => void loadDashboard(loginTarget)} type="button">Try again</button>{' '}
-          <button className="text-button" onClick={() => void signOut()} type="button">Sign out</button>{' '}
-          <button className="text-button" onClick={() => setShowConnectionSetup(true)} type="button">Change connection</button>
+          <Button appearance="primary" onClick={() => void loadDashboard(loginTarget)} type="button">Try again</Button>{' '}
+          <Button appearance="subtle" onClick={() => void signOut()} type="button">Sign out</Button>{' '}
+          <Button appearance="subtle" onClick={() => setShowConnectionSetup(true)} type="button">Change connection</Button>
         </section>
       </main>
     );
@@ -428,7 +445,7 @@ function App() {
           <h1>Administrator access required</h1>
           <p className="muted">This account is not a platform administrator. Sign out and choose Workspace user to access your workspace.</p>
           {error && <p className="error-message" role="alert">{error}</p>}
-          <button className="button button-primary" onClick={() => void signOut()} type="button">Sign out</button>
+          <Button appearance="primary" onClick={() => void signOut()} type="button">Sign out</Button>
         </section>
       </main>
     );
@@ -444,7 +461,7 @@ function App() {
         <Brand />
         <div className="workspace-label">WORKSPACE</div>
         {workspaces.length > 1 && (
-          <select
+          <Select
             aria-label="Select workspace"
             className="workspace-select"
             onChange={(event) => {
@@ -454,21 +471,17 @@ function App() {
             value={activeWorkspace?.id ?? ''}
           >
             {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
-          </select>
+          </Select>
         )}
         {activeWorkspace && workspaces.length <= 1 && <div className="workspace-name">{activeWorkspace.name}</div>}
         <nav aria-label="Main navigation" className="main-nav">
-          <button className={activeView === 'projects' ? 'nav-item selected' : 'nav-item'} onClick={() => setActiveView('projects')} type="button">
-            <span className="nav-icon">▦</span> Dashboard
-          </button>
-          <button className={activeView === 'apps' ? 'nav-item selected' : 'nav-item'} onClick={() => setActiveView('apps')} type="button">
-            <span className="nav-icon">⌘</span> Apps
-          </button>
+          <Button appearance="subtle" aria-current={activeView === 'projects' ? 'page' : undefined} className={activeView === 'projects' ? 'nav-item selected' : 'nav-item'} icon={<HomeRegular />} onClick={() => setActiveView('projects')} type="button">Dashboard</Button>
+          <Button appearance="subtle" aria-current={activeView === 'apps' ? 'page' : undefined} className={activeView === 'apps' ? 'nav-item selected' : 'nav-item'} icon={<AppsRegular />} onClick={() => setActiveView('apps')} type="button">Apps</Button>
         </nav>
         <div className="sidebar-bottom">
           <span className="user-avatar">{user.email.slice(0, 1).toUpperCase()}</span>
           <span className="user-email">{user.email}</span>
-          <button aria-label="Sign out" className="icon-button" onClick={() => void signOut()} title="Sign out" type="button">↗</button>
+          <Button appearance="subtle" aria-label="Sign out" icon={<SignOutRegular />} onClick={() => void signOut()} title="Sign out" type="button" />
         </div>
       </aside>
 
@@ -477,19 +490,19 @@ function App() {
           <div className="mobile-brand"><Brand /></div>
           <div className="breadcrumb">Workspace <span>/</span> {activeView === 'projects' ? 'Dashboard' : 'Apps'}</div>
           <div className="topbar-actions">
-            <button className="icon-button mobile-signout" onClick={() => void signOut()} type="button">Sign out</button>
+            <Button appearance="subtle" className="mobile-signout" onClick={() => void signOut()} type="button">Sign out</Button>
           </div>
         </header>
 
         {workspaces.length > 1 && (
           <div className="mobile-workspace">
             <label htmlFor="mobile-workspace">Workspace</label>
-            <select id="mobile-workspace" onChange={(event) => {
+            <Select id="mobile-workspace" onChange={(event) => {
               const next = workspaces.find((workspace) => workspace.id === event.target.value);
               if (next) void loadWorkspace(next);
             }} value={activeWorkspace?.id ?? ''}>
               {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
-            </select>
+            </Select>
           </div>
         )}
         {error && <div className="inline-error" role="alert">{error}</div>}
@@ -507,16 +520,14 @@ function App() {
                 <p className="muted">Your projects and tools, together in {activeWorkspace?.name ?? 'your workspace'}.</p>
               </div>
               {activeWorkspace && (workspaceRole === 'owner' || workspaceRole === 'editor') && (
-                <button className="button button-primary" onClick={() => setShowProjectForm(true)} type="button">
-                  <span aria-hidden="true">+</span> New project
-                </button>
+                <Button appearance="primary" icon={<AddRegular />} onClick={openProjectForm} ref={newProjectButton} type="button">New project</Button>
               )}
             </div>
 
             <WorkspaceInvitations onAccepted={(workspaceId) => void loadDashboard(loginTarget, workspaceId)} />
             {activeWorkspace && workspaceRole === 'owner' && <WorkspaceMembers key={activeWorkspace.id} workspaceId={activeWorkspace.id} />}
 
-            <div className="dashboard-section-heading"><h2>Projects</h2><button className="text-button" onClick={() => setActiveView('apps')} type="button">Explore apps →</button></div>
+            <div className="dashboard-section-heading"><h2>Projects</h2><Button appearance="subtle" onClick={() => setActiveView('apps')} type="button">Explore apps →</Button></div>
             {showWorkspaceForm ? (
               <form className="create-card" onSubmit={createWorkspace}>
                 <div>
@@ -525,72 +536,71 @@ function App() {
                 </div>
                 <label>
                   Workspace name
-                  <input autoFocus maxLength={80} onChange={(event) => setWorkspaceName(event.target.value)} required value={workspaceName} />
+                  <Input autoFocus maxLength={80} onChange={(event) => setWorkspaceName(event.target.value)} required value={workspaceName} />
                 </label>
-                <button className="button button-primary" disabled={busy || !workspaceName.trim()} type="submit">
+                <Button appearance="primary" disabled={busy || !workspaceName.trim()} type="submit">
                   {busy ? 'Creating…' : 'Create workspace'}
-                </button>
+                </Button>
               </form>
             ) : !activeWorkspace ? (
               <div className="empty-state">
                 <div className="empty-icon">⌂</div>
                 <h2>Start with a workspace</h2>
                 <p>Create a workspace to keep projects and tools together.</p>
-                <button className="button button-primary" onClick={() => setShowWorkspaceForm(true)} type="button">Create workspace</button>
+                <Button appearance="primary" onClick={() => setShowWorkspaceForm(true)} type="button">Create workspace</Button>
               </div>
             ) : projects.length === 0 ? (
               <div className="empty-state">
                 <div className="empty-icon">▦</div>
                 <h2>No projects yet</h2>
                 <p>{workspaceRole === 'viewer' ? 'There are no projects to view in this workspace.' : 'Create the first project to start organizing this workspace.'}</p>
-                {(workspaceRole === 'owner' || workspaceRole === 'editor') && <button className="button button-primary" onClick={() => setShowProjectForm(true)} type="button">Create project</button>}
+                {(workspaceRole === 'owner' || workspaceRole === 'editor') && <Button appearance="primary" onClick={openProjectForm} type="button">Create project</Button>}
               </div>
             ) : (
               <div className="project-grid">
                 {projects.map((project) => (
-                  <article className="project-card" key={project.id}>
+                  <Card className="project-card" key={project.id}>
                     <div className="project-card-top">
                       <div className="project-mark">{project.name.slice(0, 1).toUpperCase()}</div>
-                      <span className={`status-badge status-${project.status}`}>{project.status.replace('_', ' ')}</span>
+                      <Badge appearance="tint" color={project.status === 'active' ? 'success' : project.status === 'on_hold' ? 'warning' : 'informative'}>{project.status.replace('_', ' ')}</Badge>
                     </div>
                     <h2>{project.name}</h2>
                     <p className="project-subtitle">Project workspace</p>
-                  </article>
+                  </Card>
                 ))}
               </div>
             )}
 
-            {showProjectForm && (
-              <div className="modal-backdrop" onMouseDown={(event) => {
-                if (event.target === event.currentTarget) setShowProjectForm(false);
-              }}>
-                <form aria-labelledby="new-project-title" className="dialog-card form-stack" onSubmit={createProject}>
-                  <div className="dialog-heading">
-                    <div>
+            <Dialog onOpenChange={(_, data) => setShowProjectForm(data.open)} open={showProjectForm}>
+              <DialogSurface>
+                <form className="form-stack" onSubmit={createProject}>
+                  <DialogBody>
+                    <div className="dialog-heading">
+                      <div>
                       <p className="eyebrow">PROJECT</p>
-                      <h2 id="new-project-title">Create a project</h2>
+                      <DialogTitle>Create a project</DialogTitle>
+                      </div>
                     </div>
-                    <button aria-label="Close dialog" className="icon-button" onClick={() => setShowProjectForm(false)} type="button">×</button>
-                  </div>
                   <label>
                     Project name
-                    <input autoFocus maxLength={120} onChange={(event) => setProjectName(event.target.value)} required value={projectName} />
+                    <Input autoFocus maxLength={120} onChange={(event) => setProjectName(event.target.value)} required value={projectName} />
                   </label>
                   <label>
                     Status
-                    <select onChange={(event) => setProjectStatus(event.target.value as ProjectStatus)} value={projectStatus}>
+                    <Select onChange={(event) => { if (isProjectStatus(event.target.value)) setProjectStatus(event.target.value); }} value={projectStatus}>
                       {projectStatuses.map((status) => <option key={status} value={status}>{status.replace('_', ' ')}</option>)}
-                    </select>
+                    </Select>
                   </label>
                   <div className="dialog-actions">
-                    <button className="button button-quiet" onClick={() => setShowProjectForm(false)} type="button">Cancel</button>
-                    <button className="button button-primary" disabled={busy || !projectName.trim()} type="submit">
+                    <Button onClick={() => setShowProjectForm(false)} type="button">Cancel</Button>
+                    <Button appearance="primary" disabled={busy || !projectName.trim()} type="submit">
                       {busy ? 'Creating…' : 'Create project'}
-                    </button>
+                    </Button>
                   </div>
+                  </DialogBody>
                 </form>
-              </div>
-            )}
+              </DialogSurface>
+            </Dialog>
           </section>
         ) : (
           <section className="page-section">
@@ -610,8 +620,8 @@ function App() {
       </main>
 
       <nav aria-label="Mobile navigation" className="mobile-nav">
-        <button className={activeView === 'projects' ? 'mobile-nav-item selected' : 'mobile-nav-item'} onClick={() => setActiveView('projects')} type="button"><span>▦</span>Dashboard</button>
-        <button className={activeView === 'apps' ? 'mobile-nav-item selected' : 'mobile-nav-item'} onClick={() => setActiveView('apps')} type="button"><span>⌘</span>Apps</button>
+        <Button appearance="subtle" aria-current={activeView === 'projects' ? 'page' : undefined} className={activeView === 'projects' ? 'mobile-nav-item selected' : 'mobile-nav-item'} icon={<HomeRegular />} onClick={() => setActiveView('projects')} type="button">Dashboard</Button>
+        <Button appearance="subtle" aria-current={activeView === 'apps' ? 'page' : undefined} className={activeView === 'apps' ? 'mobile-nav-item selected' : 'mobile-nav-item'} icon={<AppsRegular />} onClick={() => setActiveView('apps')} type="button">Apps</Button>
       </nav>
     </div>
   );

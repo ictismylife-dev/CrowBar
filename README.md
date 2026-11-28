@@ -10,7 +10,7 @@ CrowBar is a mobile-first project-management hub that brings focused tools into 
 - View projects and their statuses on the dashboard; workspace owners and editors can create projects.
 - Workspace owners can invite existing users by ID, manage editor/read-only access, and cancel pending invitations. Invitees accept or decline in CrowBar.
 - Browse the app launcher. Owners can add or remove available apps per workspace; removing one preserves its data. AlloCat remains a future module and is **not integrated or installable**.
-- Use dark mode by default, or switch to light mode; the choice is saved in the current browser.
+- Use the Fluent 2 interface with CrowBar's orange-and-graphite theme. Dark mode is the default; the light/dark choice is saved in the current browser.
 - Use the responsive PWA shell. Dashboard data requires an online connection.
 - Deploy the static frontend to GitHub Pages; Neon provides authentication and data services.
 
