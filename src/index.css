@@ -285,6 +285,11 @@ button.dashboard-app:focus-visible { outline: 2px solid var(--colorBrandStroke1)
 .allocat-cell .fui-Button { border-radius: 0; min-height: 36px; width: 100%; }
 .allocat-cell .fui-Button:focus-visible { outline: 2px solid var(--colorBrandStroke1); outline-offset: -2px; }
 .allocat-dialog .fui-DialogBody { display: grid; gap: 14px; max-height: 75vh; overflow-y: auto; }
+.allocat-filter-bar { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+.allocat-filter-bar label { display: grid; font-size: 13px; font-weight: 600; gap: 6px; min-width: 180px; }
+.allocat-overtime { color: var(--colorPaletteRedForeground1); font-weight: 600; }
+.allocat-form { background: var(--colorNeutralBackground2); border: 1px solid var(--line); border-radius: 10px; gap: 14px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 20px; padding: 20px; }
+.allocat-form h3, .allocat-form > p, .allocat-form > div { grid-column: 1 / -1; }
 .allocat-project-matrix thead th:first-child { background: var(--colorNeutralBackground3); }
 
 /* Desktop work surfaces */

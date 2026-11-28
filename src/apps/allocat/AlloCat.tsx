@@ -6,6 +6,8 @@ import type { AppProps } from '../types';
 import { ClientProjectMatrix } from './ClientProjectMatrix';
 import { Availability, isLeave } from './Availability';
 import { Bench } from './Bench';
+import { PeopleMatrix } from './PeopleMatrix';
+import { Reports } from './Reports';
 import { buildAssignments, type Person, type Project, type Client, type Status, type Allocation, type Data } from './matrixData';
 type Form = { personId: string; projectId: string; month: string; percentage: string; status: Status };
 
@@ -25,7 +27,8 @@ function isPerson(value: unknown): value is Person {
 }
 function isProject(value: unknown): value is Project {
   return isObject(value) && typeof value.id === 'string' && typeof value.name === 'string' &&
-    nullableString(value.client_id) && typeof value.code === 'string' && typeof value.notes === 'string' && nullableString(value.archived_at);
+    nullableString(value.client_id) && typeof value.code === 'string' && typeof value.billable === 'boolean' &&
+    typeof value.notes === 'string' && nullableString(value.archived_at);
 }
 function isClient(value: unknown): value is Client {
   return isObject(value) && typeof value.id === 'string' && typeof value.name === 'string' &&
@@ -55,7 +58,9 @@ export function AlloCat({ workspace, toolbarSlot }: AppProps) {
   const [allocationError, setAllocationError] = useState('');
   const [notice, setNotice] = useState('');
   const [allocationOpen, setAllocationOpen] = useState(false);
-  const [view, setView] = useState<'clients' | 'people' | 'availability' | 'bench'>('clients');
+  const [rangeMode, setRangeMode] = useState(false);
+  const [endMonth, setEndMonth] = useState('12');
+  const [view, setView] = useState<'clients' | 'people' | 'availability' | 'bench' | 'reports'>('clients');
   const mounted = useRef(false);
   const allocationTrigger = useRef<HTMLElement | null>(null);
   const canEdit = workspace.role === 'owner' || workspace.role === 'editor';
@@ -84,7 +89,7 @@ export function AlloCat({ workspace, toolbarSlot }: AppProps) {
       if (!neon) throw new Error('The database connection is unavailable.');
       const results = await Promise.all([
         neon.from('people').select('id,first_name,last_name,role,department,employment_type,max_capacity_percent,is_active,is_placeholder,archived_at').eq('workspace_id', workspace.id).order('last_name'),
-        neon.from('projects').select('id,name,client_id,code,notes,archived_at').eq('workspace_id', workspace.id).order('name'),
+        neon.from('projects').select('id,name,client_id,code,billable,notes,archived_at').eq('workspace_id', workspace.id).order('name'),
         neon.from('clients').select('id,name,industry,archived_at').eq('workspace_id', workspace.id),
         neon.from('allocat_monthly_allocations').select('person_id,project_id,planning_year,month,percentage,status')
           .eq('workspace_id', workspace.id).eq('planning_year', year),
@@ -138,6 +143,7 @@ export function AlloCat({ workspace, toolbarSlot }: AppProps) {
     setError('');
     setAllocationError('');
     setNotice('');
+    setRangeMode(false);
     setAllocationOpen(true);
   }
 
@@ -145,7 +151,18 @@ export function AlloCat({ workspace, toolbarSlot }: AppProps) {
     editMonth(personId, projectId, month);
   }
 
+  function assignRange() {
+    editMonth('', '', 1);
+    setEndMonth('12');
+    setForm({ ...blankForm(), percentage: '50', status: 'planned' });
+    setRangeMode(true);
+  }
+
   function selectAssignment(next: Pick<Form, 'personId' | 'projectId' | 'month'>) {
+    if (rangeMode) {
+      setForm((current) => ({ ...current, ...next }));
+      return;
+    }
     const entry = data?.allocations.find((item) => item.person_id === next.personId &&
       item.project_id === next.projectId && item.month === Number(next.month));
     setForm({ ...next, percentage: String(entry?.percentage ?? 0), status: entry?.status ?? 'unknown' });
@@ -162,30 +179,41 @@ export function AlloCat({ workspace, toolbarSlot }: AppProps) {
     const project = data.projects.find((entry) => entry.id === form.projectId);
     const percentage = Number(form.percentage);
     const month = Number(form.month);
+    const lastMonth = rangeMode ? Number(endMonth) : month;
     if (!person || !project || !form.percentage.trim() || !Number.isFinite(percentage) || percentage < 0 ||
-        percentage > (person.is_placeholder ? 1000000 : 100) || !Number.isInteger(month) || month < 1 || month > 12) {
-      setAllocationError('Choose a person and project and enter a valid allocation percentage.');
+        percentage > (person.is_placeholder ? 1000000 : 100) || !Number.isInteger(month) || month < 1 || month > 12 ||
+        !Number.isInteger(lastMonth) || lastMonth < month || lastMonth > 12) {
+      setAllocationError('Choose a person and project and enter a valid allocation percentage and month range.');
       return;
     }
+    if (rangeMode && data.allocations.some((entry) => entry.person_id === person.id && entry.project_id === project.id &&
+        entry.month >= month && entry.month <= lastMonth) &&
+        !window.confirm('Replace existing allocations for this person and project in the selected months?')) return;
     setBusy(true); setAllocationError(''); setNotice('');
     try {
-      const result = await neon.rpc('save_allocat_month', {
-        target_workspace_id: workspace.id, target_person_id: person.id, target_project_id: project.id,
-        target_year: year, target_month: month, target_percentage: percentage, target_status: form.status
-      });
+      const result = rangeMode
+        ? await neon.rpc('save_allocat_range', {
+          target_workspace_id: workspace.id, target_person_id: person.id, target_project_id: project.id,
+          target_year: year, start_month: month, end_month: lastMonth, target_percentage: percentage, target_status: form.status
+        })
+        : await neon.rpc('save_allocat_month', {
+          target_workspace_id: workspace.id, target_person_id: person.id, target_project_id: project.id,
+          target_year: year, target_month: month, target_percentage: percentage, target_status: form.status
+        });
       if (result.error) throw new Error(result.error.message);
-      if (!isAllocation(result.data) || result.data.person_id !== person.id || result.data.project_id !== project.id ||
-          result.data.planning_year !== year || result.data.month !== month) {
+      const saved = rangeMode ? result.data : [result.data];
+      if (!Array.isArray(saved) || saved.length !== lastMonth - month + 1 ||
+          !saved.every((entry, index) => isAllocation(entry) && entry.person_id === person.id && entry.project_id === project.id &&
+            entry.planning_year === year && entry.month === month + index)) {
         throw new Error('Allocation was saved, but the response was invalid. Reopen AlloCat to refresh.');
       }
-      const saved = result.data;
       if (mounted.current) {
         setData((current) => current && ({
           ...current, allocations: [...current.allocations.filter((entry) =>
-            entry.person_id !== saved.person_id || entry.project_id !== saved.project_id || entry.month !== saved.month), saved]
+            entry.person_id !== person.id || entry.project_id !== project.id || entry.month < month || entry.month > lastMonth), ...saved]
         }));
         setAllocationOpen(false);
-        setNotice('Allocation saved.');
+        setNotice(rangeMode ? 'Allocations saved.' : 'Allocation saved.');
       }
     } catch (cause) {
       if (mounted.current) setAllocationError(cause instanceof Error ? cause.message : 'Unable to save the allocation.');
@@ -202,6 +230,7 @@ export function AlloCat({ workspace, toolbarSlot }: AppProps) {
       <Button disabled={leaveBusy} appearance={view === 'people' ? 'primary' : 'subtle'} aria-pressed={view === 'people'} onClick={() => setView('people')} type="button">By person</Button>
       <Button disabled={leaveBusy} appearance={view === 'availability' ? 'primary' : 'subtle'} aria-pressed={view === 'availability'} onClick={() => setView('availability')} type="button">Availability</Button>
       <Button disabled={leaveBusy} appearance={view === 'bench' ? 'primary' : 'subtle'} aria-pressed={view === 'bench'} onClick={() => setView('bench')} type="button">Bench</Button>
+      <Button disabled={leaveBusy} appearance={view === 'reports' ? 'primary' : 'subtle'} aria-pressed={view === 'reports'} onClick={() => setView('reports')} type="button">Reports</Button>
     </div>}
     <form className="allocat-year" onSubmit={showYear}>
       <label htmlFor="allocat-year">Planning year</label>
@@ -217,43 +246,29 @@ export function AlloCat({ workspace, toolbarSlot }: AppProps) {
           <h1>AlloCat</h1>
           <p className="muted">Plan monthly project assignments and leave for this workspace. An online connection is required.</p>
         </div>
-        {data && canEdit && view !== 'availability' && <Button appearance="primary" disabled={busy} onClick={() => assignMonth()} type="button">Assign or edit a month</Button>}
+        {data && canEdit && view !== 'availability' && view !== 'reports' && <div className="access-actions">
+          <Button disabled={busy} onClick={assignRange} type="button">Assign multiple months</Button>
+          <Button appearance="primary" disabled={busy} onClick={() => assignMonth()} type="button">Assign or edit a month</Button>
+        </div>}
       </div>
       {error && <p className="error-message" role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {!data && !error && <p role="status">Loading allocations…</p>}
       {data && <>
         <p className="muted">Archived projects and inactive or archived people remain visible for existing assignments. Percentages are per project, not total capacity.</p>
-        {view === 'availability' ? <Availability key={`${workspace.id}:${year}`} data={data} workspaceId={workspace.id} year={year} canEdit={canEdit} onBusyChange={setLeaveBusy}
+        {view === 'reports' ? <Reports data={data} year={year} /> :
+          view === 'availability' ? <Availability key={`${workspace.id}:${year}`} data={data} workspaceId={workspace.id} year={year} canEdit={canEdit} onBusyChange={setLeaveBusy}
           onChanged={(leaves) => setData((current) => current && ({ ...current, leaves }))} />
           : view === 'bench' ? <Bench data={data} canEdit={canEdit} onAssign={(personId, month) => assignMonth(personId, '', month)} />
           : view === 'clients' ? <ClientProjectMatrix data={data} assignments={assignments} canEdit={canEdit} busy={busy}
-          onEdit={editMonth} onAssign={(projectId) => assignMonth('', projectId)} /> : assignments.length === 0 ? <p>No assignments for {year} yet.</p> : (
-          <div className="directory-table-scroll allocat-grid-scroll">
-            <table className="directory-table allocat-table">
-              <thead><tr><th>Person</th><th>Project</th>{months.map((month) => <th key={month}>{month}</th>)}</tr></thead>
-              <tbody>{assignments.map(({ person, project, entries }) => {
-                const client = data.clients.find((item) => item.id === project.client_id);
-                return <tr key={`${person.id}:${project.id}`}>
-                  <th scope="row">{person.last_name}, {person.first_name}{(!person.is_active || person.archived_at) && ' (inactive)'}</th>
-                  <td>{client ? `${client.name} / ` : ''}{project.name}{project.archived_at && ' (archived)'}</td>
-                  {months.map((month, index) => {
-                    const entry = entries.find((item) => item.month === index + 1);
-                    const label = `${person.first_name} ${person.last_name}, ${project.name}, ${month}: ${entry ? `${entry.percentage}%, ${entry.status}` : 'unassigned'}`;
-                    return <td className="allocat-cell" key={month}>{canEdit ? <Button appearance="subtle" aria-label={label} disabled={busy}
-                      onClick={() => editMonth(person.id, project.id, index + 1, entry)} type="button">{entry ? `${entry.percentage}% · ${entry.status}` : '—'}</Button>
-                      : entry ? `${entry.percentage}% · ${entry.status}` : '—'}</td>;
-                  })}
-                </tr>;
-              })}</tbody>
-            </table>
-          </div>
-        )}
+          onEdit={editMonth} onAssign={(projectId) => assignMonth('', projectId)} /> :
+          <PeopleMatrix data={data} assignments={assignments} canEdit={canEdit} busy={busy}
+            onEdit={editMonth} onAssign={(personId) => assignMonth(personId)} />}
         {canEdit && <Dialog open={allocationOpen} onOpenChange={(_, next) => { if (!next.open && !busy) setAllocationOpen(false); }}>
           <DialogSurface>
             <form className="form-stack allocat-dialog" onSubmit={(event) => void save(event)}>
               <DialogBody>
-                <DialogTitle>Assign or edit a month</DialogTitle>
+                <DialogTitle>{rangeMode ? 'Assign multiple months' : 'Assign or edit a month'}</DialogTitle>
                 <label>Person
                   <Select disabled={busy} required value={form.personId} onChange={(event) => selectAssignment({ ...form, personId: event.target.value })}>
                     <option value="">Select a person</option>
@@ -268,11 +283,23 @@ export function AlloCat({ workspace, toolbarSlot }: AppProps) {
                       .map((project) => <option key={project.id} value={project.id}>{project.name}{project.archived_at ? ' (archived)' : ''}</option>)}
                   </Select>
                 </label>
-                <label>Month
-                  <Select disabled={busy} value={form.month} onChange={(event) => selectAssignment({ ...form, month: event.target.value })}>
+                <label>{rangeMode ? 'From month' : 'Month'}
+                  <Select disabled={busy} value={form.month} onChange={(event) => {
+                    if (rangeMode) {
+                      const nextMonth = event.target.value;
+                      setForm((current) => ({ ...current, month: nextMonth }));
+                      if (Number(nextMonth) > Number(endMonth)) setEndMonth(nextMonth);
+                    } else selectAssignment({ ...form, month: event.target.value });
+                  }}>
                     {months.map((month, index) => <option key={month} value={index + 1}>{month}</option>)}
                   </Select>
                 </label>
+                {rangeMode && <label>To month
+                  <Select disabled={busy} value={endMonth} onChange={(event) => setEndMonth(event.target.value)}>
+                    {months.map((month, index) => <option disabled={index + 1 < Number(form.month)} key={month} value={index + 1}>{month}</option>)}
+                  </Select>
+                </label>}
+                {rangeMode && <p className="muted">The percentage and status will replace existing allocations in the selected months.</p>}
                 <label>Allocation percentage
                   <Input disabled={busy} max={selectedPerson?.is_placeholder ? 1000000 : 100} min={0} step="any" type="number"
                     required value={form.percentage} onChange={(event) => setForm((current) => ({ ...current, percentage: event.target.value }))} />

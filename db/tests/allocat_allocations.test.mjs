@@ -19,7 +19,7 @@ test('AlloCat allocations enforce workspace, role, app and person boundaries', a
     `);
     for (const migration of ['0001_crowbar_core.sql', '0002_installation_setup.sql', '0003_platform_maintenance.sql',
       '0004_platform_directory.sql', '0005_workspace_invitations.sql', '0006_workspace_apps.sql',
-      '0007_workspace_directory.sql', '0008_workspace_transfer.sql', '0009_allocat_allocations.sql']) {
+      '0007_workspace_directory.sql', '0008_workspace_transfer.sql', '0009_allocat_allocations.sql', '0011_allocat_batch.sql']) {
       await db.exec(await readFile(`db/migrations/${migration}`, 'utf8'));
     }
     await db.exec(`SET ROLE authenticated; SET request.jwt.claim.sub = 'owner'`);
@@ -45,6 +45,17 @@ test('AlloCat allocations enforce workspace, role, app and person boundaries', a
       WHERE workspace_id = $1 AND planning_year = 2026 ORDER BY month`, [first])).rows, [
       { month: 1, percentage: 55.5, status: 'confirmed' }, { month: 2, percentage: 60, status: 'confirmed' }
     ]);
+    const saveRange = (workspace, personId, projectId, start, end, percentage) =>
+      query(`SELECT public.save_allocat_range($1, $2, $3, 2028, $4, $5, $6, 'planned')`, [workspace, personId, projectId, start, end, percentage]);
+    const range = (await saveRange(first, person, project, 2, 4, 45)).rows[0].save_allocat_range;
+    assert.deepEqual(range.map((entry) => entry.month), [2, 3, 4]);
+    await saveRange(first, person, project, 3, 5, 65);
+    assert.deepEqual((await query(`SELECT month, percentage::float AS percentage FROM public.allocat_monthly_allocations WHERE workspace_id = $1 AND planning_year = 2028 ORDER BY month`, [first])).rows,
+      [{ month: 2, percentage: 45 }, { month: 3, percentage: 65 }, { month: 4, percentage: 65 }, { month: 5, percentage: 65 }]);
+    await assert.rejects(() => saveRange(first, person, project, 5, 4, 30), /Invalid allocation month range/);
+    await assert.rejects(() => saveRange(first, person, project, 1, 3, 101), /more than 100%/);
+    assert.equal((await query(`SELECT count(*)::int AS count FROM public.allocat_monthly_allocations WHERE workspace_id = $1 AND planning_year = 2028`, [first])).rows[0].count, 4);
+    await assert.rejects(() => saveRange(first, person, otherProject, 1, 3, 30), /foreign key/);
     await assert.rejects(() => save(first, person, otherProject, 2026, 1, 20, 'planned'), /foreign key/);
     await query(`SELECT public.set_workspace_app_enabled($1, 'allocat', true)`, [second]);
     await assert.rejects(() => save(second, person, otherProject, 2026, 1, 20, 'planned'), /Person is not available/);
@@ -58,21 +69,26 @@ test('AlloCat allocations enforce workspace, role, app and person boundaries', a
     await query(`INSERT INTO public.workspace_members(workspace_id, user_id, role) VALUES ($1, 'editor', 'editor'), ($1, 'viewer', 'viewer')`, [first]);
     await db.exec(`INSERT INTO public.platform_maintenance_admins(user_id) VALUES ('admin'); SET ROLE authenticated; SET request.jwt.claim.sub = 'editor'`);
     await save(first, person, project, 2026, 2, 75, 'planned');
+    await saveRange(first, person, project, 2, 3, 25);
     await db.exec(`SET request.jwt.claim.sub = 'viewer'`);
-    assert.equal((await query(`SELECT * FROM public.allocat_monthly_allocations WHERE workspace_id = $1`, [first])).rows.length, 4);
+    assert.equal((await query(`SELECT * FROM public.allocat_monthly_allocations WHERE workspace_id = $1`, [first])).rows.length, 8);
     await assert.rejects(() => save(first, person, project, 2026, 2, 80, 'planned'), /row-level security/);
     await assert.rejects(() => save(first, person, project, 2026, 4, 80, 'planned'), /row-level security/);
+    await assert.rejects(() => saveRange(first, person, project, 1, 3, 20), /row-level security/);
     await db.exec(`SET request.jwt.claim.sub = 'outsider'`);
     assert.deepEqual((await query(`SELECT * FROM public.allocat_monthly_allocations`)).rows, []);
+    await assert.rejects(() => saveRange(first, person, project, 1, 3, 20), /Person is not available|row-level security/);
     await db.exec(`SET request.jwt.claim.sub = 'owner'`);
     await query(`SELECT public.set_workspace_app_enabled($1, 'allocat', false)`, [first]);
     assert.deepEqual((await query(`SELECT * FROM public.allocat_monthly_allocations`)).rows, []);
     await assert.rejects(() => save(first, person, project, 2026, 2, 10, 'planned'), /row-level security/);
+    await assert.rejects(() => saveRange(first, person, project, 1, 3, 20), /row-level security/);
     await query(`SELECT public.set_workspace_app_enabled($1, 'allocat', true)`, [first]);
-    assert.equal((await query(`SELECT * FROM public.allocat_monthly_allocations`)).rows.length, 4);
+    assert.equal((await query(`SELECT * FROM public.allocat_monthly_allocations`)).rows.length, 8);
     await db.exec(`SET request.jwt.claim.sub = 'admin'`);
     assert.deepEqual((await query(`SELECT * FROM public.allocat_monthly_allocations`)).rows, []);
     await assert.rejects(() => save(first, person, project, 2026, 2, 10, 'planned'), /Person is not available|row-level security/);
+    await assert.rejects(() => saveRange(first, person, project, 1, 3, 20), /Person is not available|row-level security/);
     await db.exec(`RESET ROLE; SET ROLE anonymous`);
     await assert.rejects(() => query(`SELECT * FROM public.allocat_monthly_allocations`), /permission denied/);
   } finally {
