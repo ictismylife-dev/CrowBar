@@ -1,9 +1,11 @@
 import type { CrowBarApp } from '../types';
+import { AlloCat } from './AlloCat';
 
 export const allocat: CrowBarApp = {
   id: 'allocat',
   name: 'AlloCat',
-  description: 'Resource and capacity planning for people, projects, allocations, and leave.',
+  description: 'Monthly project allocations for workspace people. More planning tools are coming.',
   icon: 'A',
-  status: 'planned'
+  status: 'available',
+  component: AlloCat
 };
