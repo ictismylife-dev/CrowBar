@@ -149,13 +149,15 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); }
 .create-card h2 { font-size: 19px; margin-bottom: 4px; }
 .create-card .muted { font-size: 12px; margin: 0; }
 .app-card { align-items: center; background: #fff; border: 1px solid #dfe3dd; border-radius: 14px; display: flex; gap: 17px; max-width: 700px; padding: 20px; }
-.app-card-icon { align-items: center; border-radius: 12px; color: #fff; display: flex; flex: 0 0 48px; font-size: 22px; font-weight: 800; height: 48px; justify-content: center; }
-.allocat-icon { background: linear-gradient(145deg, #39bfa3, #228b80); }
+.app-list { display: grid; gap: 14px; }
+.app-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.app-back { margin-bottom: 20px; }
+.app-list-error { margin-bottom: 16px; }
+.app-card-icon { align-items: center; background: linear-gradient(145deg, #39bfa3, #228b80); border-radius: 12px; color: #fff; display: flex; flex: 0 0 48px; font-size: 22px; font-weight: 800; height: 48px; justify-content: center; }
 .app-card-copy { flex: 1; }
 .app-title-line { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; }
 .app-title-line h2 { font-size: 16px; margin: 0; }
 .app-card-copy p { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 6px 0 0; }
-.app-arrow { color: #626a76; font-size: 20px; }
 .mobile-brand, .mobile-nav, .mobile-signout, .mobile-workspace { display: none; }
 .modal-backdrop { align-items: center; background: #121b2999; display: flex; inset: 0; justify-content: center; padding: 20px; position: fixed; z-index: 5; }
 .dialog-card { background: #fff; border-radius: 16px; box-shadow: 0 24px 80px #10182b40; max-width: 440px; padding: 25px; width: 100%; }

@@ -9,7 +9,7 @@ CrowBar is a mobile-first project-management hub that brings focused tools into 
 - Choose workspace-user or platform-admin sign-in. The platform console shows read-only user details and workspace names/IDs, checks the connection, and manages platform administrators without access to workspace contents.
 - View projects and their statuses on the dashboard; workspace owners and editors can create projects.
 - Workspace owners can invite existing users by ID, manage editor/read-only access, and cancel pending invitations. Invitees accept or decline in CrowBar.
-- Browse the app launcher. AlloCat is listed as a future module and is **not integrated**.
+- Browse the app launcher. Owners can add or remove available apps per workspace; removing one preserves its data. AlloCat remains a future module and is **not integrated or installable**.
 - Use dark mode by default, or switch to light mode; the choice is saved in the current browser.
 - Use the responsive PWA shell. Dashboard data requires an online connection.
 - Deploy the static frontend to GitHub Pages; Neon provides authentication and data services.
@@ -38,7 +38,7 @@ The first release does not attempt to provide task management, chat, billing, or
 
 ## Product architecture
 
-CrowBar will start as a modular monolith with a responsive PWA shell. The hub owns cross-cutting identity, workspace membership, project identity, and navigation. Each product area remains a bounded module and uses shared IDs/contracts rather than reaching into another module's internal state or storage. The entity ownership matrix below is the boundary for future modules.
+CrowBar starts as a modular monolith with a responsive PWA shell. The hub owns cross-cutting identity, workspace membership, project identity, and navigation. App files live in [`src/apps`](./src/apps/README.md) and ship with the CrowBar build; they are not independently installed or sandboxed. The hub passes the selected workspace to an enabled app, while database authorization must independently enforce workspace membership, app enablement, and role permissions. Each product area remains a bounded module and uses shared IDs/contracts rather than reaching into another module's internal state or storage. The entity ownership matrix below is the boundary for future modules.
 
 AlloCat is a candidate future module, not part of the current implementation. Do not migrate its code or data until shared entity ownership, project relationships, and storage responsibilities have been agreed.
 
@@ -103,7 +103,7 @@ Neon's Managed Better Auth Organization plugin is currently beta. CrowBar's work
 Requirements: Node.js 22.12 or newer and a Neon branch with Managed Better Auth and the Data API enabled.
 
 1. Create a Neon project/branch, enable Managed Better Auth and the Data API, and configure Neon Auth as the Data API JWT provider. Leave the Data API's broad **Grant public schema access** option unchecked; CrowBar's migrations manage its grants.
-2. Apply the migrations in order: [`0001_crowbar_core.sql`](./db/migrations/0001_crowbar_core.sql), [`0002_installation_setup.sql`](./db/migrations/0002_installation_setup.sql), [`0003_platform_maintenance.sql`](./db/migrations/0003_platform_maintenance.sql), [`0004_platform_directory.sql`](./db/migrations/0004_platform_directory.sql), and [`0005_workspace_invitations.sql`](./db/migrations/0005_workspace_invitations.sql). The operator applying the last two migrations must have read access to `neon_auth."user"` and the functions' owner must retain that access. The migrations enable RLS and grant only the operations needed by the UI. Do not rerun migrations already applied to the database. Refresh the Data API schema cache after applying them.
+2. Apply the migrations in order: [`0001_crowbar_core.sql`](./db/migrations/0001_crowbar_core.sql), [`0002_installation_setup.sql`](./db/migrations/0002_installation_setup.sql), [`0003_platform_maintenance.sql`](./db/migrations/0003_platform_maintenance.sql), [`0004_platform_directory.sql`](./db/migrations/0004_platform_directory.sql), [`0005_workspace_invitations.sql`](./db/migrations/0005_workspace_invitations.sql), and [`0006_workspace_apps.sql`](./db/migrations/0006_workspace_apps.sql). The operator applying the directory and invitation migrations must have read access to `neon_auth."user"` and the functions' owner must retain that access. The migrations enable RLS and grant only the operations needed by the UI. Do not rerun migrations already applied to the database. Refresh the Data API schema cache after applying them.
 3. Optionally copy `.env.example` to `.env.local` and set `VITE_NEON_AUTH_URL` and `VITE_NEON_DATA_API_URL` to the public endpoint URLs shown for the branch. Without them, the connection wizard asks for these URLs in the browser. These are service URLs, not a PostgreSQL connection string; never put database credentials or privileged keys in a `VITE_*` variable.
 4. Install dependencies and start the development server:
 
@@ -147,6 +147,12 @@ The new Platform Administrator is a trusted maintenance role, not a workspace su
 The recipient creates a CrowBar account, signs in as a workspace user, and shares the ID shown under **Account details** with the workspace owner. The owner selects the workspace and enters that ID under **Manage workspace access**, choosing Editor or Read only. The recipient can refresh **Workspace invitations** on the dashboard and accept or decline, even without an existing workspace. No email or invitation link is sent. Invitations expire seven days after creation; an owner can cancel one or invite the user again after expiration.
 
 Owners can list members, change editor/read-only roles, and remove non-owner members. Owners cannot transfer or remove ownership through this interface. A platform administrator cannot be invited or accept an invitation while holding that role. On an existing installation, apply the fifth migration and refresh the Data API schema cache before using these features. Test migrations on an isolated Neon branch before applying them to production.
+
+### Workspace apps
+
+An owner can add available apps to each workspace from **Apps**; editors and viewers can open enabled apps according to their workspace role. Removing an app disables it for that workspace but preserves its module-owned data for later re-enablement. There are currently no available apps: AlloCat is a non-installable preview of a future module. The app-management database functions require the sixth migration and a Data API schema cache refresh.
+
+Future apps must implement their own workspace-scoped storage, server-side authorization and role checks as described in the [app integration guide](./src/apps/README.md). The module registry and browser workspace selection do not themselves isolate app data. An app's disabled state must also be enforced in its own database policies and functions; no future app is automatically secured by the backbone.
 
 The console currently changes connection settings only for the current browser and does not provide shared platform configuration or continuous service monitoring. Deployment settings remain managed in the deployment environment. Setup is a UI onboarding gate, not a replacement for database authorization. An administrator with separate direct database or Neon Auth privileges may bypass CrowBar's restrictions; those privileges must be controlled independently. Future workspace-scoped tables and privileged functions must enforce and test the same separation.
 

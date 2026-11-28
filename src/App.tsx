@@ -4,6 +4,7 @@ import { ConnectionWizard } from './ConnectionWizard';
 import { SetupWizard } from './SetupWizard';
 import { PlatformConsole } from './PlatformConsole';
 import { WorkspaceInvitations, WorkspaceMembers } from './WorkspaceAccess';
+import { WorkspaceApps } from './WorkspaceApps';
 
 type User = {
   id: string;
@@ -600,14 +601,10 @@ function App() {
                 <p className="muted">Focused tools that work together around your projects.</p>
               </div>
             </div>
-            <article className="app-card">
-              <div className="app-card-icon allocat-icon">A</div>
-              <div className="app-card-copy">
-                <div className="app-title-line"><h2>AlloCat</h2><span className="planned-pill">Future module</span></div>
-                <p>Resource and capacity planning for people, projects, allocations, and leave.</p>
-              </div>
-              <span className="app-arrow" aria-hidden="true">→</span>
-            </article>
+            <WorkspaceApps
+              key={activeWorkspace?.id ?? 'no-workspace'}
+              workspace={activeWorkspace && workspaceRole ? { ...activeWorkspace, role: workspaceRole } : null}
+            />
           </section>
         )}
       </main>
