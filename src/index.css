@@ -110,6 +110,13 @@ h1, h2, h3 { letter-spacing: -.02em; }
 .access-panel .muted { font-size: 13px; }
 .access-form { max-width: 480px; }
 .access-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; }
+.directory-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 16px; }
+.directory-table-scroll { max-width: 100%; overflow-x: auto; }
+.directory-table { border-collapse: collapse; font-size: 13px; min-width: 100%; text-align: left; }
+.directory-table th, .directory-table td { border-bottom: 1px solid var(--line); padding: 10px 12px; white-space: nowrap; }
+.directory-table th { color: var(--muted); font-weight: 600; }
+.directory-form .fui-DialogBody { display: grid; gap: 12px; max-height: 75vh; overflow-y: auto; }
+.directory-fields { border: 0; display: grid; gap: 12px; margin: 0; min-width: 0; padding: 0; }
 .project-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); }
 .project-card { min-height: 160px; padding: 20px; }
 .project-card-top { align-items: center; display: flex; justify-content: space-between; margin-bottom: 20px; }

@@ -9,6 +9,7 @@ CrowBar is a mobile-first project-management hub that brings focused tools into 
 - Choose workspace-user or platform-admin sign-in. The platform console shows read-only user details and workspace names/IDs, checks the connection, and manages platform administrators without access to workspace contents.
 - View projects and their statuses on the dashboard; workspace owners and editors can create projects.
 - Workspace owners can rename their workspace and manage invitations and editor/read-only access from Settings. Invitees accept or decline in CrowBar.
+- Manage workspace-scoped clients, projects and staffing people in Settings. Owners and editors can add, edit, archive and restore records; viewers have read-only access.
 - Browse the app launcher. Owners can add or remove available apps per workspace; removing one preserves its data. AlloCat, WhyVern and CentIpede are future modules and are **not integrated or installable**.
 - Use the Fluent 2 interface with CrowBar's orange-and-graphite theme. Dark mode is the default; the light/dark choice is saved in the current browser.
 - Use the responsive PWA shell. Dashboard data requires an online connection.
@@ -49,10 +50,10 @@ AlloCat is a candidate future module, not part of the current implementation. Do
 | Login identity and credentials | Neon Managed Better Auth | Identity reference only | CrowBar and modules use the authenticated user ID; never copy passwords or treat business/resource records as login accounts. |
 | User profile | CrowBar core | Yes | Store only common account display fields here. Module-specific preferences stay with the module. |
 | Workspace and membership | CrowBar core | Yes | Workspace IDs scope shared and module-owned rows. Owner/Editor/Viewer authorization is enforced by RLS. |
-| Project | CrowBar core | Yes | Canonical project ID and agreed common name/status. Module-specific project fields belong in module-owned extension records. |
+| Project | CrowBar core | Yes | Canonical project ID, name/status, optional client and common details. Module-specific fields belong in module-owned extension records. |
 | App/module catalog | CrowBar core | Yes | CrowBar owns navigation and module availability; a listed/planned module does not imply its data is integrated. |
-| Client/account | AlloCat module initially | Not yet | Keep AlloCat's client records module-owned until another module has a concrete need for a shared client/account entity. |
-| Resource people | AlloCat module | No by default | AlloCat staffing records are not CrowBar user profiles or workspace memberships. Link to a login only if a future workflow requires it. |
+| Client/account | CrowBar core | Yes | Workspace-scoped client records can be referenced by projects and future modules. |
+| Resource people | CrowBar core | Yes | Staffing records are not CrowBar user profiles or workspace memberships. Link to a login only if a future workflow requires it. |
 | Departments, leave types, planning years | AlloCat module initially | Not yet | Revisit ownership only if other apps need the same governed entities. |
 | Allocations, leave, capacity calculations | AlloCat module | References shared project/workspace IDs | Preserve domain rules and monthly details inside the resource-planning bounded context. |
 | Reports and derived metrics | Owning module | Consume through explicit read contracts | Do not make a report or cached metric a competing source of truth. |
@@ -67,7 +68,7 @@ When integration is approved:
 
 1. Establish database-enforced workspace and module authorization through tested RLS policies.
 2. Link AlloCat planning records to stable CrowBar workspace and project IDs.
-3. Keep planning-specific records (people, allocations, leave, departments, planning years) distinct from shared identity and project ownership.
+3. Keep planning-specific records (allocations, leave, departments, planning years) distinct from shared identity and project ownership.
 4. Inventory browser-local and Supabase-backed workspaces before selecting migration paths.
 5. Make migration explicit and recoverable: validate source data, preserve a backup, show the target mapping, report conflicts, and do not silently merge or delete source data.
 6. Preserve AlloCat's core capacity calculations and resource-planning workflows while adapting its UI for mobile use.
@@ -76,10 +77,10 @@ When integration is approved:
 
 AlloCat's local SQLite schema is normalized across `people`, `clients`, `projects`, `allocations`, `leaves`, `departments`, `planning_years`, `leave_types`, and `workspace_meta`. Allocations contain twelve monthly percentages and twelve monthly commitment statuses. Its current Supabase sync instead uses a fixed workspace ID (`default`) and stores several entity payloads as JSONB in `workspace_*` tables; the migration must support both source formats.
 
-- CrowBar's `workspaces` and `projects` are the current proposed canonical core. AlloCat's `planned`, `active`, and `completed` project statuses can map to CrowBar statuses; preserve the AlloCat-specific project fields (`client`, code, billable, color, and notes) in a module-owned extension keyed by the CrowBar project ID.
-- Keep AlloCat clients as module-owned records and retain their relationship to the linked CrowBar projects.
-- Keep AlloCat staffing `people` separate from CrowBar login users and workspace members. Resource records describe people being planned; they are not identities.
-- Keep departments, planning years, leave types, allocations, and leave in the AlloCat module, scoped to a CrowBar workspace. Allocation rows should reference the canonical CrowBar project and the AlloCat resource person.
+- CrowBar's `workspaces`, `clients`, `projects` and `people` are the canonical shared core. AlloCat's `planned`, `active`, and `completed` project statuses can map to CrowBar statuses; common client, code, billable, color, and notes fields are held in CrowBar.
+- Map AlloCat clients to workspace-scoped CrowBar clients and retain their relationship to the linked CrowBar projects.
+- Map AlloCat staffing `people` to workspace-scoped CrowBar people, separate from login users and workspace members. Resource records describe people being planned; they are not identities.
+- Keep departments, planning years, leave types, allocations, and leave in the AlloCat module, scoped to a CrowBar workspace. Allocation rows should reference the canonical CrowBar project and resource person.
 - Preserve source IDs or maintain an import crosswalk. Stage a dry-run, validate references and monthly values, require confirmation, then commit the import transactionally with a backup and recovery path.
 - Do not migrate AlloCat local account passwords or Supabase anonymous identities. Users authenticate with CrowBar; collaboration membership is a separate, explicit step.
 
@@ -103,7 +104,7 @@ Neon's Managed Better Auth Organization plugin is currently beta. CrowBar's work
 Requirements: Node.js 22.12 or newer and a Neon branch with Managed Better Auth and the Data API enabled.
 
 1. Create a Neon project/branch, enable Managed Better Auth and the Data API, and configure Neon Auth as the Data API JWT provider. Leave the Data API's broad **Grant public schema access** option unchecked; CrowBar's migrations manage its grants.
-2. Apply the migrations in order: [`0001_crowbar_core.sql`](./db/migrations/0001_crowbar_core.sql), [`0002_installation_setup.sql`](./db/migrations/0002_installation_setup.sql), [`0003_platform_maintenance.sql`](./db/migrations/0003_platform_maintenance.sql), [`0004_platform_directory.sql`](./db/migrations/0004_platform_directory.sql), [`0005_workspace_invitations.sql`](./db/migrations/0005_workspace_invitations.sql), and [`0006_workspace_apps.sql`](./db/migrations/0006_workspace_apps.sql). The operator applying the directory and invitation migrations must have read access to `neon_auth."user"` and the functions' owner must retain that access. The migrations enable RLS and grant only the operations needed by the UI. Do not rerun migrations already applied to the database. Refresh the Data API schema cache after applying them.
+2. Apply the migrations in order: [`0001_crowbar_core.sql`](./db/migrations/0001_crowbar_core.sql), [`0002_installation_setup.sql`](./db/migrations/0002_installation_setup.sql), [`0003_platform_maintenance.sql`](./db/migrations/0003_platform_maintenance.sql), [`0004_platform_directory.sql`](./db/migrations/0004_platform_directory.sql), [`0005_workspace_invitations.sql`](./db/migrations/0005_workspace_invitations.sql), [`0006_workspace_apps.sql`](./db/migrations/0006_workspace_apps.sql), and [`0007_workspace_directory.sql`](./db/migrations/0007_workspace_directory.sql). The operator applying the directory and invitation migrations must have read access to `neon_auth."user"` and the functions' owner must retain that access. The migrations enable RLS and grant only the operations needed by the UI. Do not rerun migrations already applied to the database. Refresh the Data API schema cache after applying them.
 3. Optionally copy `.env.example` to `.env.local` and set `VITE_NEON_AUTH_URL` and `VITE_NEON_DATA_API_URL` to the public endpoint URLs shown for the branch. Without them, the connection wizard asks for these URLs in the browser. These are service URLs, not a PostgreSQL connection string; never put database credentials or privileged keys in a `VITE_*` variable.
 4. Install dependencies and start the development server:
 
@@ -153,6 +154,12 @@ Owners can list members, change editor/read-only roles, and remove non-owner mem
 An owner can add available apps to each workspace from **Apps**; editors and viewers can open enabled apps according to their workspace role. Removing an app disables it for that workspace but preserves its module-owned data for later re-enablement. There are currently no available apps: AlloCat, WhyVern and CentIpede are non-installable previews of future modules. The app-management database functions require the sixth migration and a Data API schema cache refresh.
 
 Future apps must implement their own workspace-scoped storage, server-side authorization and role checks as described in the [app integration guide](./src/apps/README.md). The module registry and browser workspace selection do not themselves isolate app data. An app's disabled state must also be enforced in its own database policies and functions; no future app is automatically secured by the backbone.
+
+### Workspace records
+
+Open **Settings** to view clients, projects and people for the selected workspace. Owners and editors can add and edit records, or archive and restore them; viewers can only view them. Archiving preserves data and relationships, and archived projects are hidden from the dashboard. Existing projects can remain without a client. People describe staffing resources and do not grant anyone login access. AlloCat data is not imported or synchronized.
+
+On an existing installation, test and apply the seventh migration, then refresh the Data API schema cache. The migration preserves existing projects and enforces workspace isolation, same-workspace project/client links, role permissions, and archive-only removal. Test the policies on an isolated Neon branch before production use.
 
 The console currently changes connection settings only for the current browser and does not provide shared platform configuration or continuous service monitoring. Deployment settings remain managed in the deployment environment. Setup is a UI onboarding gate, not a replacement for database authorization. An administrator with separate direct database or Neon Auth privileges may bypass CrowBar's restrictions; those privileges must be controlled independently. Future workspace-scoped tables and privileged functions must enforce and test the same separation.
 

@@ -9,6 +9,7 @@ import { PlatformConsole } from './PlatformConsole';
 import { WorkspaceInvitations, WorkspaceMembers } from './WorkspaceAccess';
 import { WorkspaceApps } from './WorkspaceApps';
 import { WorkspaceSettings } from './WorkspaceSettings';
+import { WorkspaceDirectory } from './WorkspaceDirectory';
 
 type User = {
   id: string;
@@ -186,7 +187,9 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
   const [showWorkspaceForm, setShowWorkspaceForm] = useState(false);
   const [showProjectForm, setShowProjectForm] = useState(false);
   const [activeView, setActiveView] = useState<'projects' | 'apps' | 'settings'>('projects');
+  const [directoryVersion, setDirectoryVersion] = useState(0);
   const workspaceLoadId = useRef(0);
+  const activeWorkspaceId = useRef<string | null>(null);
   const projectTrigger = useRef<HTMLButtonElement | null>(null);
   const newProjectButton = useRef<HTMLButtonElement | null>(null);
 
@@ -206,6 +209,7 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
   const loadWorkspace = useCallback(async (workspace: Workspace) => {
     if (!neon) return;
     const loadId = ++workspaceLoadId.current;
+    activeWorkspaceId.current = workspace.id;
     setError('');
     setActiveWorkspace(workspace);
     setWorkspaceRole(null);
@@ -216,6 +220,7 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
           .from('projects')
           .select('id,name,status')
           .eq('workspace_id', workspace.id)
+          .is('archived_at', null)
           .order('name'),
         neon
           .from('workspace_members')
@@ -259,6 +264,7 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
       setSetupState('complete');
       if (status.is_maintenance_admin || target === 'admin') {
         setWorkspaces([]);
+        activeWorkspaceId.current = null;
         setActiveWorkspace(null);
         setWorkspaceRole(null);
         setProjects([]);
@@ -276,6 +282,7 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
       );
       setWorkspaces(rows);
       if (rows.length === 0) {
+        activeWorkspaceId.current = null;
         setActiveWorkspace(null);
         setWorkspaceRole(null);
         setProjects([]);
@@ -334,6 +341,7 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
       setUser(null);
       setLoginTarget(null);
       setWorkspaces([]);
+      activeWorkspaceId.current = null;
       setActiveWorkspace(null);
       setWorkspaceRole(null);
       setProjects([]);
@@ -635,14 +643,32 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
             </div>
             {!activeWorkspace ? <p className="muted">Create or select a workspace to manage its settings.</p>
               : !workspaceRole ? <p className="muted">Workspace access is unavailable.</p>
-                : workspaceRole !== 'owner' ? <p className="muted">Only workspace owners can change workspace settings.</p>
-                  : (
+                : (
                     <>
+                      {workspaceRole === 'owner' ? <>
                       <WorkspaceSettings key={`settings-${activeWorkspace.id}`} onError={setError} workspace={activeWorkspace} onUpdated={(updated) => {
                         setWorkspaces((current) => current.map((workspace) => workspace.id === updated.id ? updated : workspace));
                         setActiveWorkspace((current) => current?.id === updated.id ? updated : current);
                       }} />
                       <WorkspaceMembers key={`members-${activeWorkspace.id}`} workspaceId={activeWorkspace.id} />
+                      </> : <p className="muted">Only workspace owners can change workspace name and access.</p>}
+                      <WorkspaceDirectory
+                        key={`directory-${activeWorkspace.id}-${directoryVersion}`}
+                        workspaceId={activeWorkspace.id}
+                        canEdit={workspaceRole === 'owner' || workspaceRole === 'editor'}
+                        onError={setError}
+                        onBackgroundChange={() => {
+                          if (activeWorkspaceId.current === activeWorkspace.id) setDirectoryVersion((version) => version + 1);
+                        }}
+                        onProjectChanged={(project) => {
+                          if (activeWorkspaceId.current !== activeWorkspace.id) return;
+                          setProjects((current) => {
+                            const remaining = current.filter((entry) => entry.id !== project.id);
+                            return project.archived_at ? remaining : [...remaining, { id: project.id, name: project.name, status: project.status }]
+                              .sort((a, b) => a.name.localeCompare(b.name));
+                          });
+                        }}
+                      />
                     </>
                   )}
           </section>
