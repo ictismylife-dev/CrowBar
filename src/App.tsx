@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { Badge, Button, Card, Dialog, DialogBody, DialogSurface, DialogTitle, Input, Select } from '@fluentui/react-components';
-import { AddRegular, AppsRegular, HomeRegular, SignOutRegular } from '@fluentui/react-icons';
+import { AddRegular, AppsRegular, HomeRegular, SettingsRegular, SignOutRegular } from '@fluentui/react-icons';
 import { neon } from './client';
 import { ConnectionWizard } from './ConnectionWizard';
 import { SetupWizard } from './SetupWizard';
 import { PlatformConsole } from './PlatformConsole';
 import { WorkspaceInvitations, WorkspaceMembers } from './WorkspaceAccess';
 import { WorkspaceApps } from './WorkspaceApps';
+import { WorkspaceSettings } from './WorkspaceSettings';
+import { WorkspaceDirectory } from './WorkspaceDirectory';
 
 type User = {
   id: string;
@@ -164,7 +167,7 @@ function Brand() {
   );
 }
 
-function App() {
+function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
   const [user, setUser] = useState<User | null>(null);
   const [loginTarget, setLoginTarget] = useState<LoginTarget | null>(null);
   const [showConnectionSetup, setShowConnectionSetup] = useState(false);
@@ -183,8 +186,10 @@ function App() {
   const [projectStatus, setProjectStatus] = useState<ProjectStatus>('planned');
   const [showWorkspaceForm, setShowWorkspaceForm] = useState(false);
   const [showProjectForm, setShowProjectForm] = useState(false);
-  const [activeView, setActiveView] = useState<'projects' | 'apps'>('projects');
+  const [activeView, setActiveView] = useState<'projects' | 'apps' | 'settings'>('projects');
+  const [directoryVersion, setDirectoryVersion] = useState(0);
   const workspaceLoadId = useRef(0);
+  const activeWorkspaceId = useRef<string | null>(null);
   const projectTrigger = useRef<HTMLButtonElement | null>(null);
   const newProjectButton = useRef<HTMLButtonElement | null>(null);
 
@@ -204,6 +209,7 @@ function App() {
   const loadWorkspace = useCallback(async (workspace: Workspace) => {
     if (!neon) return;
     const loadId = ++workspaceLoadId.current;
+    activeWorkspaceId.current = workspace.id;
     setError('');
     setActiveWorkspace(workspace);
     setWorkspaceRole(null);
@@ -214,6 +220,7 @@ function App() {
           .from('projects')
           .select('id,name,status')
           .eq('workspace_id', workspace.id)
+          .is('archived_at', null)
           .order('name'),
         neon
           .from('workspace_members')
@@ -257,6 +264,7 @@ function App() {
       setSetupState('complete');
       if (status.is_maintenance_admin || target === 'admin') {
         setWorkspaces([]);
+        activeWorkspaceId.current = null;
         setActiveWorkspace(null);
         setWorkspaceRole(null);
         setProjects([]);
@@ -274,6 +282,7 @@ function App() {
       );
       setWorkspaces(rows);
       if (rows.length === 0) {
+        activeWorkspaceId.current = null;
         setActiveWorkspace(null);
         setWorkspaceRole(null);
         setProjects([]);
@@ -332,12 +341,14 @@ function App() {
       setUser(null);
       setLoginTarget(null);
       setWorkspaces([]);
+      activeWorkspaceId.current = null;
       setActiveWorkspace(null);
       setWorkspaceRole(null);
       setProjects([]);
       setSetupState('checking');
       setIsPlatformAdmin(false);
       setIsMaintenanceAdmin(false);
+      setActiveView('projects');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to sign out.');
     }
@@ -457,6 +468,12 @@ function App() {
 
   return (
     <div className="app-shell">
+      {settingsSlot && createPortal(
+        <Button appearance="subtle" aria-label="Settings" aria-pressed={activeView === 'settings'} className="settings-button" icon={<SettingsRegular />} onClick={() => setActiveView('settings')} title="Settings" type="button">
+          <span className="settings-label">Settings</span>
+        </Button>,
+        settingsSlot
+      )}
       <aside className="sidebar">
         <Brand />
         <div className="workspace-label">WORKSPACE</div>
@@ -488,9 +505,9 @@ function App() {
       <main className="main-content">
         <header className="topbar">
           <div className="mobile-brand"><Brand /></div>
-          <div className="breadcrumb">Workspace <span>/</span> {activeView === 'projects' ? 'Dashboard' : 'Apps'}</div>
+          <div className="breadcrumb">Workspace <span>/</span> {activeView === 'projects' ? 'Dashboard' : activeView === 'apps' ? 'Apps' : 'Settings'}</div>
           <div className="topbar-actions">
-            <Button appearance="subtle" className="mobile-signout" onClick={() => void signOut()} type="button">Sign out</Button>
+            <Button appearance="subtle" aria-label="Sign out" className="mobile-signout" icon={<SignOutRegular />} onClick={() => void signOut()} type="button" />
           </div>
         </header>
 
@@ -525,7 +542,6 @@ function App() {
             </div>
 
             <WorkspaceInvitations onAccepted={(workspaceId) => void loadDashboard(loginTarget, workspaceId)} />
-            {activeWorkspace && workspaceRole === 'owner' && <WorkspaceMembers key={activeWorkspace.id} workspaceId={activeWorkspace.id} />}
 
             <div className="dashboard-section-heading"><h2>Projects</h2><Button appearance="subtle" onClick={() => setActiveView('apps')} type="button">Explore apps →</Button></div>
             {showWorkspaceForm ? (
@@ -602,7 +618,7 @@ function App() {
               </DialogSurface>
             </Dialog>
           </section>
-        ) : (
+        ) : activeView === 'apps' ? (
           <section className="page-section">
             <div className="page-heading">
               <div>
@@ -615,6 +631,46 @@ function App() {
               key={activeWorkspace?.id ?? 'no-workspace'}
               workspace={activeWorkspace && workspaceRole ? { ...activeWorkspace, role: workspaceRole } : null}
             />
+          </section>
+        ) : (
+          <section className="page-section">
+            <div className="page-heading">
+              <div>
+                <p className="eyebrow">WORKSPACE</p>
+                <h1>Settings</h1>
+                <p className="muted">Manage settings for {activeWorkspace?.name ?? 'your workspace'}.</p>
+              </div>
+            </div>
+            {!activeWorkspace ? <p className="muted">Create or select a workspace to manage its settings.</p>
+              : !workspaceRole ? <p className="muted">Workspace access is unavailable.</p>
+                : (
+                    <>
+                      {workspaceRole === 'owner' ? <>
+                      <WorkspaceSettings key={`settings-${activeWorkspace.id}`} onError={setError} workspace={activeWorkspace} onUpdated={(updated) => {
+                        setWorkspaces((current) => current.map((workspace) => workspace.id === updated.id ? updated : workspace));
+                        setActiveWorkspace((current) => current?.id === updated.id ? updated : current);
+                      }} />
+                      <WorkspaceMembers key={`members-${activeWorkspace.id}`} workspaceId={activeWorkspace.id} />
+                      </> : <p className="muted">Only workspace owners can change workspace name and access.</p>}
+                      <WorkspaceDirectory
+                        key={`directory-${activeWorkspace.id}-${directoryVersion}`}
+                        workspaceId={activeWorkspace.id}
+                        canEdit={workspaceRole === 'owner' || workspaceRole === 'editor'}
+                        onError={setError}
+                        onBackgroundChange={() => {
+                          if (activeWorkspaceId.current === activeWorkspace.id) setDirectoryVersion((version) => version + 1);
+                        }}
+                        onProjectChanged={(project) => {
+                          if (activeWorkspaceId.current !== activeWorkspace.id) return;
+                          setProjects((current) => {
+                            const remaining = current.filter((entry) => entry.id !== project.id);
+                            return project.archived_at ? remaining : [...remaining, { id: project.id, name: project.name, status: project.status }]
+                              .sort((a, b) => a.name.localeCompare(b.name));
+                          });
+                        }}
+                      />
+                    </>
+                  )}
           </section>
         )}
       </main>
