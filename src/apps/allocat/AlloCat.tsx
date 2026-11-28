@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { Button, Card, Input, Select } from '@fluentui/react-components';
 import { neon } from '../../client';
-import type { AppWorkspace } from '../types';
+import type { AppProps } from '../types';
 import { ClientProjectMatrix } from './ClientProjectMatrix';
 import { Availability, isLeave } from './Availability';
 import { Bench } from './Bench';
@@ -43,7 +44,7 @@ function blankForm(): Form {
   return { personId: '', projectId: '', month: '1', percentage: '0', status: 'unknown' };
 }
 
-export function AlloCat({ workspace }: { workspace: AppWorkspace }) {
+export function AlloCat({ workspace, toolbarSlot }: AppProps) {
   const [year, setYear] = useState(new Date().getFullYear());
   const [yearInput, setYearInput] = useState(String(year));
   const [data, setData] = useState<Data | null>(null);
@@ -173,18 +174,28 @@ export function AlloCat({ workspace }: { workspace: AppWorkspace }) {
   }
 
   const selectedPerson = data?.people.find((person) => person.id === form.personId);
+  const toolbar = <div className="tool-toolbar-content">
+    <div className="tool-toolbar-name"><span>TOOL OPTIONS</span><strong>AlloCat</strong></div>
+    {data && <div className="tool-view-switcher" role="group" aria-label="Allocation view">
+      <Button disabled={leaveBusy} appearance={view === 'clients' ? 'primary' : 'subtle'} aria-pressed={view === 'clients'} onClick={() => setView('clients')} type="button">By client and project</Button>
+      <Button disabled={leaveBusy} appearance={view === 'people' ? 'primary' : 'subtle'} aria-pressed={view === 'people'} onClick={() => setView('people')} type="button">By person</Button>
+      <Button disabled={leaveBusy} appearance={view === 'availability' ? 'primary' : 'subtle'} aria-pressed={view === 'availability'} onClick={() => setView('availability')} type="button">Availability</Button>
+      <Button disabled={leaveBusy} appearance={view === 'bench' ? 'primary' : 'subtle'} aria-pressed={view === 'bench'} onClick={() => setView('bench')} type="button">Bench</Button>
+    </div>}
+    <form className="allocat-year" onSubmit={showYear}>
+      <label htmlFor="allocat-year">Planning year</label>
+      <Input disabled={busy || leaveBusy} id="allocat-year" max={9999} min={1} onChange={(event) => setYearInput(event.target.value)} type="number" value={yearInput} />
+      <Button disabled={busy || leaveBusy} type="submit">Show year</Button>
+    </form>
+  </div>;
   return (
     <Card className="access-panel allocat-panel">
+      {toolbarSlot ? createPortal(toolbar, toolbarSlot) : toolbar}
       <div className="allocat-header">
         <div><p className="eyebrow">RESOURCE PLANNING</p>
           <h2>AlloCat</h2>
           <p className="muted">Plan monthly project assignments and leave for this workspace. An online connection is required.</p>
         </div>
-        <form className="allocat-year" onSubmit={showYear}>
-          <label htmlFor="allocat-year">Planning year</label>
-          <Input disabled={busy || leaveBusy} id="allocat-year" max={9999} min={1} onChange={(event) => setYearInput(event.target.value)} type="number" value={yearInput} />
-          <Button disabled={busy || leaveBusy} type="submit">Show year</Button>
-        </form>
       </div>
       {error && <p className="error-message" role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
@@ -197,12 +208,6 @@ export function AlloCat({ workspace }: { workspace: AppWorkspace }) {
           <div><span>NONZERO ALLOCATIONS</span><strong>{data.allocations.filter((entry) => entry.percentage > 0).length}</strong></div>
         </div>
         <p className="muted">Archived projects and inactive or archived people remain visible for existing assignments. Percentages are per project, not total capacity.</p>
-        <div className="directory-tabs" role="group" aria-label="Allocation view">
-          <Button disabled={leaveBusy} appearance={view === 'clients' ? 'primary' : 'subtle'} aria-pressed={view === 'clients'} onClick={() => setView('clients')} type="button">By client and project</Button>
-          <Button disabled={leaveBusy} appearance={view === 'people' ? 'primary' : 'subtle'} aria-pressed={view === 'people'} onClick={() => setView('people')} type="button">By person</Button>
-          <Button disabled={leaveBusy} appearance={view === 'availability' ? 'primary' : 'subtle'} aria-pressed={view === 'availability'} onClick={() => setView('availability')} type="button">Availability</Button>
-          <Button disabled={leaveBusy} appearance={view === 'bench' ? 'primary' : 'subtle'} aria-pressed={view === 'bench'} onClick={() => setView('bench')} type="button">Bench</Button>
-        </div>
         {view === 'availability' ? <Availability key={`${workspace.id}:${year}`} data={data} workspaceId={workspace.id} year={year} canEdit={canEdit} onBusyChange={setLeaveBusy}
           onChanged={(leaves) => setData((current) => current && ({ ...current, leaves }))} />
           : view === 'bench' ? <Bench data={data} canEdit={canEdit} onAssign={(personId, month) => {

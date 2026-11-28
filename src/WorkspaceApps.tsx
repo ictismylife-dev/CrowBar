@@ -9,7 +9,7 @@ function isAppRow(value: unknown): value is { app_id: string } {
     'app_id' in value && typeof value.app_id === 'string';
 }
 
-export function WorkspaceApps({ workspace }: { workspace: AppWorkspace | null }) {
+export function WorkspaceApps({ workspace, toolbarSlot }: { workspace: AppWorkspace | null; toolbarSlot: HTMLElement | null }) {
   const [installed, setInstalled] = useState<string[] | null>(null);
   const [openedId, setOpenedId] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -74,7 +74,7 @@ export function WorkspaceApps({ workspace }: { workspace: AppWorkspace | null })
     return (
       <>
         <Button appearance="subtle" className="app-back" onClick={() => setOpenedId(null)} type="button">← Back to apps</Button>
-        <Component key={`${workspace.id}:${opened.id}`} workspace={workspace} />
+        <Component key={`${workspace.id}:${opened.id}`} workspace={workspace} toolbarSlot={toolbarSlot} />
       </>
     );
   }
