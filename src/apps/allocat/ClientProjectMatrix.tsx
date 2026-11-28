@@ -44,7 +44,7 @@ export function ClientProjectMatrix({ data, assignments, canEdit, busy, onEdit, 
     </div>
     <p className="muted">Project totals show assigned percentages and FTE. Annual FTE averages all 12 months.{canEdit && ' Select an individual month to edit its allocation and status.'}</p>
     {groups.length === 0 ? <p>No projects in this workspace. Add a project in Settings to begin.</p> :
-      <div className="directory-table-scroll">
+      <div className="directory-table-scroll allocat-grid-scroll">
         <table className="directory-table allocat-table allocat-project-matrix">
           <thead><tr><th scope="col">Client &amp; project</th><th scope="col">Project notes</th>
             {months.map((month, index) => visibleMonths[index] && <th key={month} scope="col">{month}</th>)}
@@ -78,7 +78,7 @@ export function ClientProjectMatrix({ data, assignments, canEdit, busy, onEdit, 
                     const entry = entries.find((item) => item.month === index + 1);
                     const text = entry ? `${entry.percentage}% · ${entry.status}` : '—';
                     const label = `${person.first_name} ${person.last_name}, ${project.name}, ${month}: ${entry ? `${entry.percentage}%, ${entry.status}` : 'unassigned'}`;
-                    return <td key={month}>{canEdit ? <Button appearance="subtle" aria-label={label}
+                    return <td className="allocat-cell" key={month}>{canEdit ? <Button appearance="subtle" aria-label={label}
                       className={entry ? `allocat-status-${entry.status}` : undefined}
                       disabled={busy} onClick={() => onEdit(person.id, project.id, index + 1, entry)} type="button">{text}</Button>
                       : <span className={entry ? `allocat-status-${entry.status}` : undefined}>{text}</span>}</td>;

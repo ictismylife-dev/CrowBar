@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Badge, Button, Card, Dialog, DialogBody, DialogSurface, DialogTitle, Input, Select } from '@fluentui/react-components';
+import { Badge, Button, Dialog, DialogBody, DialogSurface, DialogTitle, Input, Select } from '@fluentui/react-components';
 import { AddRegular, AppsRegular, HomeRegular, SettingsRegular, SignOutRegular } from '@fluentui/react-icons';
 import { neon } from './client';
 import { ConnectionWizard } from './ConnectionWizard';
@@ -11,6 +11,7 @@ import { WorkspaceApps, WorkspaceDashboardApps } from './WorkspaceApps';
 import { WorkspaceSettings } from './WorkspaceSettings';
 import { WorkspaceDirectory } from './WorkspaceDirectory';
 import { WorkspaceTransferPanel } from './WorkspaceTransfer';
+import { apps } from './apps';
 
 type User = {
   id: string;
@@ -198,6 +199,7 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
   const [showWorkspaceForm, setShowWorkspaceForm] = useState(false);
   const [showProjectForm, setShowProjectForm] = useState(false);
   const [activeView, setActiveView] = useState<'projects' | 'apps' | 'settings'>('projects');
+  const [settingsView, setSettingsView] = useState<'records' | 'general' | 'access' | 'transfer'>('records');
   const [openedAppId, setOpenedAppId] = useState<string | null>(null);
   const [toolToolbarSlot, setToolToolbarSlot] = useState<HTMLDivElement | null>(null);
   const [directoryVersion, setDirectoryVersion] = useState(0);
@@ -522,6 +524,10 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
     return <PlatformConsole email={user.email} onChangeConnection={() => setShowConnectionSetup(true)} onSignOut={() => void signOut()} userId={user.id} />;
   }
 
+  const openedApp = apps.find((app) => app.id === openedAppId && app.status === 'available');
+  const pageName = activeView === 'projects' ? 'Dashboard' : activeView === 'settings' ? 'Settings' : openedApp?.name ?? 'AppShop';
+  const visibleSettingsView = workspaceRole !== 'owner' && (settingsView === 'general' || settingsView === 'access') ? 'records' : settingsView;
+
   return (
     <div className="app-shell">
       {settingsSlot && createPortal(
@@ -559,31 +565,19 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
           <span className="user-identity"><strong>Signed in</strong><span className="user-email">{user.email}</span></span>
           <Button appearance="subtle" aria-label="Sign out" icon={<SignOutRegular />} onClick={() => void signOut()} title="Sign out" type="button" />
         </div>
-      </aside>
-
-      <main className="main-content">
-        <header className="topbar">
-          <div className="mobile-brand"><Brand /></div>
-          <div className="breadcrumb">Workspace <span>/</span> {activeView === 'projects' ? 'Dashboard' : activeView === 'apps' ? 'AppShop' : 'Settings'}</div>
-          <div className="topbar-actions">
-            <Button appearance="subtle" aria-label="Sign out" className="mobile-signout" icon={<SignOutRegular />} onClick={() => void signOut()} type="button" />
-          </div>
-        </header>
-        <div aria-label="Tool options" className="tool-toolbar" ref={setToolToolbarSlot} role="region" />
-
-        {workspaces.length > 1 && (
-          <div className="mobile-workspace">
-            <label htmlFor="mobile-workspace">Workspace</label>
-            <Select disabled={busy} id="mobile-workspace" onChange={(event) => selectWorkspace(event.target.value)} value={activeWorkspace?.id ?? ''}>
-              {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
-            </Select>
-          </div>
-        )}
-        {error && <div className="inline-error" role="alert">{error}</div>}
         <details className="account-details">
           <summary>Account details</summary>
           <p>Your user ID: <code>{user.id}</code></p>
         </details>
+      </aside>
+
+      <main className="main-content">
+        <header className="topbar">
+          <div className="breadcrumb">{activeWorkspace?.name ?? 'Workspace'} <span>/</span> {pageName}</div>
+        </header>
+        <div aria-label="Tool options" className="tool-toolbar" ref={setToolToolbarSlot} role="region" />
+
+        {error && <div className="inline-error" role="alert">{error}</div>}
 
         {activeView === 'projects' ? (
           <section className="page-section">
@@ -594,7 +588,6 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
                 <p className="muted">Your projects and tools, together in {activeWorkspace?.name ?? 'your workspace'}.</p>
               </div>
               {activeWorkspace && <div className="page-heading-actions">
-                <Button className="mobile-create-workspace" disabled={busy} icon={<AddRegular />} onClick={openWorkspaceForm} type="button">New workspace</Button>
                 {!showWorkspaceForm && (workspaceRole === 'owner' || workspaceRole === 'editor') &&
                   <Button appearance="primary" icon={<AddRegular />} onClick={openProjectForm} ref={newProjectButton} type="button">New project</Button>}
               </div>}
@@ -642,17 +635,14 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
                 {(workspaceRole === 'owner' || workspaceRole === 'editor') && <Button appearance="primary" onClick={openProjectForm} type="button">Create project</Button>}
               </div>
             ) : (
-              <div className="project-grid">
-                {projects.map((project) => (
-                  <Card className="project-card" key={project.id}>
-                    <div className="project-card-top">
-                      <div className="project-mark">{project.name.slice(0, 1).toUpperCase()}</div>
-                      <Badge appearance="tint" color={project.status === 'active' ? 'success' : project.status === 'on_hold' ? 'warning' : 'informative'}>{project.status.replace('_', ' ')}</Badge>
-                    </div>
-                    <h2>{project.name}</h2>
-                    <p className="project-subtitle">Project workspace</p>
-                  </Card>
-                ))}
+              <div className="directory-table-scroll dashboard-projects">
+                <table className="directory-table">
+                  <thead><tr><th scope="col">Project</th><th scope="col">Status</th></tr></thead>
+                  <tbody>{projects.map((project) => <tr key={project.id}>
+                    <th scope="row">{project.name}</th>
+                    <td><Badge appearance="tint" color={project.status === 'active' ? 'success' : project.status === 'on_hold' ? 'warning' : 'informative'}>{project.status.replace('_', ' ')}</Badge></td>
+                  </tr>)}</tbody>
+                </table>
               </div>
             )}
 
@@ -688,14 +678,14 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
             </Dialog>
           </section>
         ) : activeView === 'apps' ? (
-          <section className="page-section">
-            <div className="page-heading">
+          <section className={`page-section${openedApp ? ' tool-page' : ''}`}>
+            {!openedApp && <div className="page-heading">
               <div>
                 <p className="eyebrow">YOUR TOOLKIT</p>
                 <h1>AppShop</h1>
                 <p className="muted">Focused tools that work together around your projects.</p>
               </div>
-            </div>
+            </div>}
             <WorkspaceApps
               key={activeWorkspace?.id ?? 'no-workspace'}
               openedId={openedAppId}
@@ -717,16 +707,31 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
               : !workspaceRole ? <p className="muted">Workspace access is unavailable.</p>
                 : (
                     <>
-                      {workspaceRole === 'owner' ? <>
+                      <nav className="settings-nav" aria-label="Settings sections">
+                        {([
+                          ['records', 'Workspace records'],
+                          ...(workspaceRole === 'owner' ? [['general', 'General'], ['access', 'Members & invitations']] as const : []),
+                          ['transfer', 'Import & export']
+                        ] as const).map(([id, label]) => <Button appearance={visibleSettingsView === id ? 'primary' : 'subtle'}
+                          aria-current={visibleSettingsView === id ? 'page' : undefined} key={id}
+                          onClick={() => setSettingsView(id)} type="button">{label}</Button>)}
+                      </nav>
+                      <div hidden={visibleSettingsView !== 'general' || workspaceRole !== 'owner'}>
+                      {workspaceRole === 'owner' &&
                       <WorkspaceSettings key={`settings-${activeWorkspace.id}`} onError={setError} workspace={activeWorkspace} onUpdated={(updated) => {
                         setWorkspaces((current) => current.map((workspace) => workspace.id === updated.id ? updated : workspace));
                         setActiveWorkspace((current) => current?.id === updated.id ? updated : current);
-                      }} />
-                      <WorkspaceMembers key={`members-${activeWorkspace.id}`} workspaceId={activeWorkspace.id} />
-                      </> : <p className="muted">Only workspace owners can change workspace name and access.</p>}
+                      }} />}
+                      </div>
+                      <div hidden={visibleSettingsView !== 'access' || workspaceRole !== 'owner'}>
+                        {workspaceRole === 'owner' && <WorkspaceMembers key={`members-${activeWorkspace.id}`} workspaceId={activeWorkspace.id} />}
+                      </div>
+                      <div hidden={visibleSettingsView !== 'transfer'}>
                       <WorkspaceTransferPanel key={`transfer-${activeWorkspace.id}`} workspaceId={activeWorkspace.id}
                         canEdit={workspaceRole === 'owner' || workspaceRole === 'editor'}
                         onImported={(workspaceId) => void refreshAfterImport(workspaceId)} />
+                      </div>
+                      <div hidden={visibleSettingsView !== 'records'}>
                       <WorkspaceDirectory
                         key={`directory-${activeWorkspace.id}-${directoryVersion}`}
                         workspaceId={activeWorkspace.id}
@@ -744,16 +749,13 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
                           });
                         }}
                       />
+                      </div>
                     </>
                   )}
           </section>
         )}
       </main>
 
-      <nav aria-label="Mobile navigation" className="mobile-nav">
-        <Button appearance="subtle" aria-current={activeView === 'projects' ? 'page' : undefined} className={activeView === 'projects' ? 'mobile-nav-item selected' : 'mobile-nav-item'} icon={<HomeRegular />} onClick={() => setActiveView('projects')} type="button">Dashboard</Button>
-        <Button appearance="subtle" aria-current={activeView === 'apps' ? 'page' : undefined} className={activeView === 'apps' ? 'mobile-nav-item selected' : 'mobile-nav-item'} icon={<AppsRegular />} onClick={openAppShop} type="button">AppShop</Button>
-      </nav>
     </div>
   );
 }

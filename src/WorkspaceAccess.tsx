@@ -85,7 +85,7 @@ export function WorkspaceInvitations({ onAccepted }: { onAccepted: (workspaceId:
   }
 
   return (
-    <Card className="access-panel" aria-labelledby="my-invitations-title" role="region">
+    <Card className="access-panel invitations-panel" aria-labelledby="my-invitations-title" role="region">
       <div className="dashboard-section-heading">
         <h2 id="my-invitations-title">Workspace invitations</h2>
         <Button appearance="subtle" disabled={busy} onClick={() => void load()} type="button">Refresh</Button>
