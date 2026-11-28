@@ -88,7 +88,7 @@ export function Availability({ data, workspaceId, year, canEdit, onChanged, onBu
     <p className="muted">Leave reduces a person's available capacity in each selected month. Overlapping impacts add up to a maximum of 100%.</p>
     {error && <p className="error-message" role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
-    <div className="directory-table-scroll"><table className="directory-table allocat-table">
+    <div className="directory-table-scroll allocat-grid-scroll"><table className="directory-table allocat-table">
       <thead><tr><th>Person</th>{months.map((month) => <th key={month}>{month}</th>)}</tr></thead>
       <tbody>{active.map((person) => {
         const summary = personCapacity(person, data.allocations, data.leaves);

@@ -126,12 +126,7 @@ export function WorkspaceApps({ workspace, toolbarSlot, openedId, setOpenedId }:
   const opened = apps.find((app) => app.id === openedId && app.status === 'available');
   if (opened && opened.status === 'available' && workspace && installed?.includes(opened.id)) {
     const Component = opened.component;
-    return (
-      <>
-        <Button appearance="subtle" className="app-back" onClick={() => setOpenedId(null)} type="button">← Back to AppShop</Button>
-        <Component key={`${workspace.id}:${opened.id}`} workspace={workspace} toolbarSlot={toolbarSlot} />
-      </>
-    );
+    return <Component key={`${workspace.id}:${opened.id}`} workspace={workspace} toolbarSlot={toolbarSlot} />;
   }
   if (openedId && workspace && !installed && !error) {
     return <p className="muted" role="status">Loading workspace app…</p>;

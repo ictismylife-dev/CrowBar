@@ -11,12 +11,12 @@ export function Bench({ data, canEdit, onAssign }: {
   return <>
     <p className="muted">Bench is available capacity after leave and project allocations. Percentages never go below zero.</p>
     {people.length === 0 ? <p>No active people in this workspace.</p> :
-      <div className="directory-table-scroll"><table className="directory-table allocat-table">
+      <div className="directory-table-scroll allocat-grid-scroll"><table className="directory-table allocat-table">
         <thead><tr><th>Person</th>{months.map((month) => <th key={month}>{month}</th>)}</tr></thead>
         <tbody>{people.map((person) => {
           const summary = personCapacity(person, data.allocations, data.leaves);
           return <tr key={person.id}><th scope="row">{person.last_name}, {person.first_name}</th>
-            {months.map((month, index) => <td key={month}>{canEdit ?
+            {months.map((month, index) => <td className="allocat-cell" key={month}>{canEdit ?
               <Button appearance="subtle" aria-label={`${person.first_name} ${person.last_name}, ${month}: ${summary.bench[index]}% bench`}
                 onClick={() => onAssign(person.id, index + 1)} type="button">{summary.bench[index]}%</Button> : `${summary.bench[index]}%`}</td>)}
           </tr>;

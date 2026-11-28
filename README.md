@@ -1,6 +1,6 @@
 # CrowBar
 
-CrowBar is a mobile-first project-management hub that brings focused tools into one shared workspace. The initial release is intentionally a small hub, not a full project-management suite.
+CrowBar is a desktop-first project-management hub that brings focused tools into one shared workspace. The initial release is intentionally a small hub, not a full project-management suite.
 
 ## Current version
 
@@ -13,7 +13,7 @@ CrowBar is a mobile-first project-management hub that brings focused tools into 
 - Export workspace records as JSON, CSV or SQL, and import CrowBar exports without overwriting existing records.
 - Add AlloCat per workspace and plan monthly people-to-project allocations. WhyVern and CentIpede are future modules.
 - Use the Fluent 2 interface with CrowBar's orange-and-graphite theme. Dark mode is the default; the light/dark choice is saved in the current browser.
-- Use the responsive PWA shell. Dashboard data requires an online connection.
+- Use the desktop PWA shell. Dashboard data requires an online connection.
 - Deploy the static frontend to GitHub Pages; Neon provides authentication and data services.
 
 CrowBar is an early version. Shared platform settings are not implemented, and Neon authentication, setup, and row-level security still need live integration testing before production use.
@@ -40,7 +40,7 @@ The first release does not attempt to provide task management, chat, billing, or
 
 ## Product architecture
 
-CrowBar starts as a modular monolith with a responsive PWA shell. The hub owns cross-cutting identity, workspace membership, project identity, and navigation. App files live in [`src/apps`](./src/apps/README.md) and ship with the CrowBar build; they are not independently installed or sandboxed. The hub passes the selected workspace to an enabled app, while database authorization must independently enforce workspace membership, app enablement, and role permissions. Each product area remains a bounded module and uses shared IDs/contracts rather than reaching into another module's internal state or storage. The entity ownership matrix below is the boundary for future modules.
+CrowBar starts as a modular monolith with a desktop PWA shell. The hub owns cross-cutting identity, workspace membership, project identity, and navigation. App files live in [`src/apps`](./src/apps/README.md) and ship with the CrowBar build; they are not independently installed or sandboxed. The hub passes the selected workspace to an enabled app, while database authorization must independently enforce workspace membership, app enablement, and role permissions. Each product area remains a bounded module and uses shared IDs/contracts rather than reaching into another module's internal state or storage. The entity ownership matrix below is the boundary for future modules.
 
 AlloCat's CrowBar module implements monthly allocations, leave, availability and bench using CrowBar's shared records and authorization. Other AlloCat functionality and data migration are not yet implemented.
 
@@ -72,7 +72,7 @@ For future integration work:
 3. Keep planning-specific records (allocations, leave, departments, planning years) distinct from shared identity and project ownership.
 4. Inventory browser-local and Supabase-backed workspaces before selecting migration paths.
 5. Make migration explicit and recoverable: validate source data, preserve a backup, show the target mapping, report conflicts, and do not silently merge or delete source data.
-6. Preserve AlloCat's core capacity calculations and resource-planning workflows while adapting its UI for mobile use.
+6. Preserve AlloCat's core capacity calculations and resource-planning workflows while adapting its UI for desktop use.
 
 ### Preliminary data mapping
 
@@ -89,7 +89,7 @@ The CrowBar module requires an online connection and does not replace the standa
 
 ## Platform direction
 
-- **Frontend:** React + TypeScript + Vite, delivered as a responsive PWA. This matches AlloCat's current UI stack and supports extracting its planning module without a full framework rewrite.
+- **Frontend:** React + TypeScript + Vite, delivered as a desktop PWA. This matches AlloCat's current UI stack and supports extracting its planning module without a full framework rewrite.
 - **Database:** Neon-hosted PostgreSQL with strict row-level security (RLS).
 - **Authentication and ordinary app queries:** Neon Managed Better Auth with the Neon Data API and `@neon/neon-js`.
 - **Offline:** cache the PWA shell only; workspace data requires a connection.
@@ -146,7 +146,9 @@ The new Platform Administrator is a trusted maintenance role, not a workspace su
 
 ### Workspace invitations and access
 
-Workspace users can create additional workspaces using **New workspace** in the sidebar (on mobile, use the dashboard). The new workspace opens automatically and the creator becomes its owner. Use the workspace selector to switch between owned and joined workspaces; projects, apps and other records remain separate. Creating a workspace is available regardless of the user's role in another workspace.
+Workspace users can create additional workspaces using **New workspace** in the sidebar. The new workspace opens automatically and the creator becomes its owner. Use the workspace selector to switch between owned and joined workspaces; projects, apps and other records remain separate. Creating a workspace is available regardless of the user's role in another workspace.
+
+CrowBar is designed for desktop browsers at 1366 × 768 and larger. Settings are organized into workspace records, general settings, access, and import/export sections; available sections depend on the workspace role.
 
 The recipient creates a CrowBar account, signs in as a workspace user, and shares the ID shown under **Account details** with the workspace owner. The owner selects the workspace, opens **Settings**, and enters that ID under **Manage workspace access**, choosing Editor or Read only. The recipient can refresh **Workspace invitations** on the dashboard and accept or decline, even without an existing workspace. No email or invitation link is sent. Invitations expire seven days after creation; an owner can cancel one or invite the user again after expiration.
 
@@ -166,7 +168,7 @@ On an existing installation, test and apply the seventh migration, then refresh 
 
 ### AlloCat monthly allocations
 
-After applying the ninth migration, an owner can add AlloCat in **AppShop**. Open it, select a planning year, and assign an active workspace person to a workspace project for a month. Set the percentage and commitment status (unknown, planned, or confirmed). Owners and editors can save; viewers can only read. Select a matrix cell to edit it; assigning 0% clears its percentage but keeps the month and status. Per-project percentages can be 0–100 for a person and 0–1,000,000 for a placeholder, matching the standalone allocation editor. The sum across projects is not capped.
+After applying the ninth migration, an owner can add AlloCat in **AppShop**. Open it, select a planning year, and assign an active workspace person to a workspace project for a month. Set the percentage and commitment status (unknown, planned, or confirmed). Owners and editors can open the assignment dialog from the button, a matrix cell, a project assignment action, or a bench cell; viewers can only read. Assigning 0% clears its percentage but keeps the month and status. Per-project percentages can be 0–100 for a person and 0–1,000,000 for a placeholder, matching the standalone allocation editor. The sum across projects is not capped.
 
 AlloCat's planning year and view controls appear in its tool-specific bar below the CrowBar header. The default **By client and project** view groups projects and their staff, displays monthly totals and FTE, and supports expanding projects, changing client sort order and choosing visible months. Projects without clients appear under **No client**, and unassigned active projects remain visible. Average FTE always covers the full year, even when months are hidden. The previous allocation table is available under **By person**. Project notes are shown read-only and can be edited in workspace Settings.
 

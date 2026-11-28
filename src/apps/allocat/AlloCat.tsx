@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, Card, Input, Select } from '@fluentui/react-components';
+import { Button, Card, Dialog, DialogBody, DialogSurface, DialogTitle, Input, Select } from '@fluentui/react-components';
 import { neon } from '../../client';
 import type { AppProps } from '../types';
 import { ClientProjectMatrix } from './ClientProjectMatrix';
@@ -52,10 +52,12 @@ export function AlloCat({ workspace, toolbarSlot }: AppProps) {
   const [busy, setBusy] = useState(false);
   const [leaveBusy, setLeaveBusy] = useState(false);
   const [error, setError] = useState('');
+  const [allocationError, setAllocationError] = useState('');
   const [notice, setNotice] = useState('');
+  const [allocationOpen, setAllocationOpen] = useState(false);
   const [view, setView] = useState<'clients' | 'people' | 'availability' | 'bench'>('clients');
   const mounted = useRef(false);
-  const formRef = useRef<HTMLFormElement>(null);
+  const allocationTrigger = useRef<HTMLElement | null>(null);
   const canEdit = workspace.role === 'owner' || workspace.role === 'editor';
 
   useEffect(() => {
@@ -64,11 +66,20 @@ export function AlloCat({ workspace, toolbarSlot }: AppProps) {
   }, []);
 
   useEffect(() => {
+    if (!allocationOpen && allocationTrigger.current) {
+      if (allocationTrigger.current.isConnected) allocationTrigger.current.focus();
+      allocationTrigger.current = null;
+    }
+  }, [allocationOpen]);
+
+  useEffect(() => {
     let active = true;
     setData(null);
     setError('');
     setNotice('');
     setForm(blankForm());
+    setAllocationOpen(false);
+    setAllocationError('');
     async function load() {
       if (!neon) throw new Error('The database connection is unavailable.');
       const results = await Promise.all([
@@ -122,10 +133,16 @@ export function AlloCat({ workspace, toolbarSlot }: AppProps) {
   }
 
   function editMonth(personId: string, projectId: string, month: number, entry?: Allocation) {
+    allocationTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setForm({ personId, projectId, month: String(month), percentage: String(entry?.percentage ?? 0), status: entry?.status ?? 'unknown' });
     setError('');
+    setAllocationError('');
     setNotice('');
-    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    setAllocationOpen(true);
+  }
+
+  function assignMonth(personId = '', projectId = '', month = 1) {
+    editMonth(personId, projectId, month);
   }
 
   function selectAssignment(next: Pick<Form, 'personId' | 'projectId' | 'month'>) {
@@ -138,7 +155,7 @@ export function AlloCat({ workspace, toolbarSlot }: AppProps) {
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canEdit || !data || !neon) {
-      setError('A workspace editor and an available database connection are required.');
+      setAllocationError('A workspace editor and an available database connection are required.');
       return;
     }
     const person = data.people.find((entry) => entry.id === form.personId);
@@ -147,27 +164,31 @@ export function AlloCat({ workspace, toolbarSlot }: AppProps) {
     const month = Number(form.month);
     if (!person || !project || !form.percentage.trim() || !Number.isFinite(percentage) || percentage < 0 ||
         percentage > (person.is_placeholder ? 1000000 : 100) || !Number.isInteger(month) || month < 1 || month > 12) {
-      setError('Choose a person and project and enter a valid allocation percentage.');
+      setAllocationError('Choose a person and project and enter a valid allocation percentage.');
       return;
     }
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true); setAllocationError(''); setNotice('');
     try {
       const result = await neon.rpc('save_allocat_month', {
         target_workspace_id: workspace.id, target_person_id: person.id, target_project_id: project.id,
         target_year: year, target_month: month, target_percentage: percentage, target_status: form.status
       });
       if (result.error) throw new Error(result.error.message);
-      if (!isAllocation(result.data)) throw new Error('Allocation was saved, but the response was invalid. Reopen AlloCat to refresh.');
+      if (!isAllocation(result.data) || result.data.person_id !== person.id || result.data.project_id !== project.id ||
+          result.data.planning_year !== year || result.data.month !== month) {
+        throw new Error('Allocation was saved, but the response was invalid. Reopen AlloCat to refresh.');
+      }
       const saved = result.data;
       if (mounted.current) {
         setData((current) => current && ({
           ...current, allocations: [...current.allocations.filter((entry) =>
             entry.person_id !== saved.person_id || entry.project_id !== saved.project_id || entry.month !== saved.month), saved]
         }));
+        setAllocationOpen(false);
         setNotice('Allocation saved.');
       }
     } catch (cause) {
-      if (mounted.current) setError(cause instanceof Error ? cause.message : 'Unable to save the allocation.');
+      if (mounted.current) setAllocationError(cause instanceof Error ? cause.message : 'Unable to save the allocation.');
     } finally {
       if (mounted.current) setBusy(false);
     }
@@ -193,33 +214,22 @@ export function AlloCat({ workspace, toolbarSlot }: AppProps) {
       {toolbarSlot ? createPortal(toolbar, toolbarSlot) : toolbar}
       <div className="allocat-header">
         <div><p className="eyebrow">RESOURCE PLANNING</p>
-          <h2>AlloCat</h2>
+          <h1>AlloCat</h1>
           <p className="muted">Plan monthly project assignments and leave for this workspace. An online connection is required.</p>
         </div>
+        {data && canEdit && view !== 'availability' && <Button appearance="primary" disabled={busy} onClick={() => assignMonth()} type="button">Assign or edit a month</Button>}
       </div>
       {error && <p className="error-message" role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {!data && !error && <p role="status">Loading allocations…</p>}
       {data && <>
-        <div className="allocat-overview" aria-label="Planning overview">
-          <div><span>PLANNING YEAR</span><strong>{year}</strong></div>
-          <div><span>ACTIVE PEOPLE</span><strong>{data.people.filter((person) => person.is_active && !person.archived_at).length}</strong></div>
-          <div><span>UNARCHIVED PROJECTS</span><strong>{data.projects.filter((project) => !project.archived_at).length}</strong></div>
-          <div><span>NONZERO ALLOCATIONS</span><strong>{data.allocations.filter((entry) => entry.percentage > 0).length}</strong></div>
-        </div>
         <p className="muted">Archived projects and inactive or archived people remain visible for existing assignments. Percentages are per project, not total capacity.</p>
         {view === 'availability' ? <Availability key={`${workspace.id}:${year}`} data={data} workspaceId={workspace.id} year={year} canEdit={canEdit} onBusyChange={setLeaveBusy}
           onChanged={(leaves) => setData((current) => current && ({ ...current, leaves }))} />
-          : view === 'bench' ? <Bench data={data} canEdit={canEdit} onAssign={(personId, month) => {
-            selectAssignment({ personId, projectId: '', month: String(month) });
-            formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          }} />
+          : view === 'bench' ? <Bench data={data} canEdit={canEdit} onAssign={(personId, month) => assignMonth(personId, '', month)} />
           : view === 'clients' ? <ClientProjectMatrix data={data} assignments={assignments} canEdit={canEdit} busy={busy}
-          onEdit={editMonth} onAssign={(projectId) => {
-            selectAssignment({ personId: '', projectId, month: '1' });
-            formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          }} /> : assignments.length === 0 ? <p>No assignments for {year} yet.</p> : (
-          <div className="directory-table-scroll">
+          onEdit={editMonth} onAssign={(projectId) => assignMonth('', projectId)} /> : assignments.length === 0 ? <p>No assignments for {year} yet.</p> : (
+          <div className="directory-table-scroll allocat-grid-scroll">
             <table className="directory-table allocat-table">
               <thead><tr><th>Person</th><th>Project</th>{months.map((month) => <th key={month}>{month}</th>)}</tr></thead>
               <tbody>{assignments.map(({ person, project, entries }) => {
@@ -230,7 +240,7 @@ export function AlloCat({ workspace, toolbarSlot }: AppProps) {
                   {months.map((month, index) => {
                     const entry = entries.find((item) => item.month === index + 1);
                     const label = `${person.first_name} ${person.last_name}, ${project.name}, ${month}: ${entry ? `${entry.percentage}%, ${entry.status}` : 'unassigned'}`;
-                    return <td key={month}>{canEdit ? <Button appearance="subtle" aria-label={label} disabled={busy}
+                    return <td className="allocat-cell" key={month}>{canEdit ? <Button appearance="subtle" aria-label={label} disabled={busy}
                       onClick={() => editMonth(person.id, project.id, index + 1, entry)} type="button">{entry ? `${entry.percentage}% · ${entry.status}` : '—'}</Button>
                       : entry ? `${entry.percentage}% · ${entry.status}` : '—'}</td>;
                   })}
@@ -239,41 +249,50 @@ export function AlloCat({ workspace, toolbarSlot }: AppProps) {
             </table>
           </div>
         )}
-        {canEdit && view !== 'availability' ? <form className="form-stack allocat-form" onSubmit={(event) => void save(event)} ref={formRef}>
-          <h3>Assign or edit a month</h3>
-          <label>Person
-            <Select disabled={busy} required value={form.personId} onChange={(event) => selectAssignment({ ...form, personId: event.target.value })}>
-              <option value="">Select a person</option>
-              {data.people.filter((person) => (person.is_active && !person.archived_at) || person.id === form.personId)
-                .map((person) => <option key={person.id} value={person.id}>{person.last_name}, {person.first_name}{person.is_placeholder ? ' (placeholder)' : ''}{(!person.is_active || person.archived_at) ? ' (inactive)' : ''}</option>)}
-            </Select>
-          </label>
-          <label>Project
-            <Select disabled={busy} required value={form.projectId} onChange={(event) => selectAssignment({ ...form, projectId: event.target.value })}>
-              <option value="">Select a project</option>
-              {data.projects.filter((project) => !project.archived_at || project.id === form.projectId)
-                .map((project) => <option key={project.id} value={project.id}>{project.name}{project.archived_at ? ' (archived)' : ''}</option>)}
-            </Select>
-          </label>
-          <label>Month
-            <Select disabled={busy} value={form.month} onChange={(event) => selectAssignment({ ...form, month: event.target.value })}>
-              {months.map((month, index) => <option key={month} value={index + 1}>{month}</option>)}
-            </Select>
-          </label>
-          <label>Allocation percentage
-            <Input disabled={busy} max={selectedPerson?.is_placeholder ? 1000000 : 100} min={0} step="any" type="number"
-              required value={form.percentage} onChange={(event) => setForm((current) => ({ ...current, percentage: event.target.value }))} />
-          </label>
-          <label>Commitment status
-            <Select disabled={busy} value={form.status} onChange={(event) => {
-              const status = event.target.value;
-              if (isStatus(status)) setForm((current) => ({ ...current, status }));
-            }}><option value="unknown">Unknown</option><option value="planned">Planned</option><option value="confirmed">Confirmed</option></Select>
-          </label>
-          <div><Button appearance="primary" disabled={busy || !form.personId || !form.projectId} type="submit">{busy ? 'Saving…' : 'Save allocation'}</Button></div>
-          {data.people.filter((person) => person.is_active && !person.archived_at).length === 0 && <p className="muted">Add an active person in workspace Settings first.</p>}
-          {data.projects.filter((project) => !project.archived_at).length === 0 && <p className="muted">Add a project in workspace Settings first.</p>}
-        </form> : !canEdit && <p className="muted">Read-only workspace members can view planning data but cannot edit it.</p>}
+        {canEdit && <Dialog open={allocationOpen} onOpenChange={(_, next) => { if (!next.open && !busy) setAllocationOpen(false); }}>
+          <DialogSurface>
+            <form className="form-stack allocat-dialog" onSubmit={(event) => void save(event)}>
+              <DialogBody>
+                <DialogTitle>Assign or edit a month</DialogTitle>
+                <label>Person
+                  <Select disabled={busy} required value={form.personId} onChange={(event) => selectAssignment({ ...form, personId: event.target.value })}>
+                    <option value="">Select a person</option>
+                    {data.people.filter((person) => (person.is_active && !person.archived_at) || person.id === form.personId)
+                      .map((person) => <option key={person.id} value={person.id}>{person.last_name}, {person.first_name}{person.is_placeholder ? ' (placeholder)' : ''}{(!person.is_active || person.archived_at) ? ' (inactive)' : ''}</option>)}
+                  </Select>
+                </label>
+                <label>Project
+                  <Select disabled={busy} required value={form.projectId} onChange={(event) => selectAssignment({ ...form, projectId: event.target.value })}>
+                    <option value="">Select a project</option>
+                    {data.projects.filter((project) => !project.archived_at || project.id === form.projectId)
+                      .map((project) => <option key={project.id} value={project.id}>{project.name}{project.archived_at ? ' (archived)' : ''}</option>)}
+                  </Select>
+                </label>
+                <label>Month
+                  <Select disabled={busy} value={form.month} onChange={(event) => selectAssignment({ ...form, month: event.target.value })}>
+                    {months.map((month, index) => <option key={month} value={index + 1}>{month}</option>)}
+                  </Select>
+                </label>
+                <label>Allocation percentage
+                  <Input disabled={busy} max={selectedPerson?.is_placeholder ? 1000000 : 100} min={0} step="any" type="number"
+                    required value={form.percentage} onChange={(event) => setForm((current) => ({ ...current, percentage: event.target.value }))} />
+                </label>
+                <label>Commitment status
+                  <Select disabled={busy} value={form.status} onChange={(event) => {
+                    const status = event.target.value;
+                    if (isStatus(status)) setForm((current) => ({ ...current, status }));
+                  }}><option value="unknown">Unknown</option><option value="planned">Planned</option><option value="confirmed">Confirmed</option></Select>
+                </label>
+                {allocationError && <p className="error-message" role="alert">{allocationError}</p>}
+                {data.people.filter((person) => person.is_active && !person.archived_at).length === 0 && <p className="muted">Add an active person in workspace Settings first.</p>}
+                {data.projects.filter((project) => !project.archived_at).length === 0 && <p className="muted">Add a project in workspace Settings first.</p>}
+                <div className="dialog-actions"><Button disabled={busy} onClick={() => setAllocationOpen(false)} type="button">Cancel</Button>
+                  <Button appearance="primary" disabled={busy || !form.personId || !form.projectId} type="submit">{busy ? 'Saving…' : 'Save allocation'}</Button></div>
+              </DialogBody>
+            </form>
+          </DialogSurface>
+        </Dialog>}
+        {!canEdit && <p className="muted">Read-only workspace members can view planning data but cannot edit it.</p>}
       </>}
     </Card>
   );
