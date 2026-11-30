@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import { Button, FluentProvider } from '@fluentui/react-components';
 import { WeatherMoonRegular, WeatherSunnyRegular } from '@fluentui/react-icons';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import App from './App';
 import { darkTheme, lightTheme } from './theme';
 import './index.css';
@@ -48,7 +49,9 @@ function ThemedApp() {
         </div>
         {storageError && <p className="theme-error" role="alert">{storageError}</p>}
       </div>
-      <App settingsSlot={settingsSlot} />
+      <ErrorBoundary>
+        <App settingsSlot={settingsSlot} />
+      </ErrorBoundary>
     </FluentProvider>
   );
 }
