@@ -55,3 +55,38 @@ SELECT
   COUNT(*) as activity_count
 FROM activity_logs
 GROUP BY workspace_id, DATE(created_at), activity_type;
+
+-- Member presence tracking table
+CREATE TABLE IF NOT EXISTS member_presence (
+  workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  member_id UUID NOT NULL REFERENCES workspace_members(id) ON DELETE CASCADE,
+  last_seen TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  current_activity VARCHAR(255),
+  PRIMARY KEY (workspace_id, member_id),
+  INDEX(workspace_id),
+  INDEX(last_seen)
+);
+
+-- Create indexes for analytics queries
+CREATE INDEX IF NOT EXISTS idx_activity_logs_created_at 
+  ON activity_logs(workspace_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_activity_logs_user_type 
+  ON activity_logs(workspace_id, user_id, activity_type);
+
+-- Analytics summary materialized view (can be refreshed periodically)
+CREATE OR REPLACE VIEW v_workspace_analytics AS
+SELECT 
+  w.id as workspace_id,
+  w.name as workspace_name,
+  COUNT(DISTINCT wm.id) as total_members,
+  SUM(CASE WHEN wm.role != 'viewer' THEN 1 ELSE 0 END) as active_members,
+  COUNT(DISTINCT p.id) as total_projects,
+  SUM(CASE WHEN p.status = 'active' THEN 1 ELSE 0 END) as active_projects,
+  COUNT(DISTINCT al.id) as total_activities,
+  MAX(al.created_at) as last_activity
+FROM workspaces w
+LEFT JOIN workspace_members wm ON wm.workspace_id = w.id
+LEFT JOIN projects p ON p.workspace_id = w.id
+LEFT JOIN activity_logs al ON al.workspace_id = w.id
+GROUP BY w.id, w.name;
