@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Badge, Button, Dialog, DialogBody, DialogSurface, DialogTitle, Input, Select } from '@fluentui/react-components';
+import { Button, Dialog, DialogBody, DialogSurface, DialogTitle, Input, Select } from '@fluentui/react-components';
 import { AddRegular, AppsRegular, HomeRegular, SettingsRegular, SignOutRegular } from '@fluentui/react-icons';
 import { neon } from './client';
 import { ConnectionWizard } from './ConnectionWizard';
