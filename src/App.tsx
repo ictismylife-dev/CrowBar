@@ -202,6 +202,7 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
   const [settingsView, setSettingsView] = useState<'records' | 'general' | 'access' | 'transfer'>('records');
   const [openedAppId, setOpenedAppId] = useState<string | null>(null);
   const [toolToolbarSlot, setToolToolbarSlot] = useState<HTMLDivElement | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [directoryVersion, setDirectoryVersion] = useState(0);
   const workspaceLoadId = useRef(0);
   const activeWorkspaceId = useRef<string | null>(null);
@@ -215,6 +216,24 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
       target?.focus();
     }
   }, [showProjectForm]);
+
+  useEffect(() => {
+    const handleNavClick = () => {
+      setSidebarOpen(false);
+    };
+
+    const navItems = document.querySelectorAll('.nav-item');
+    navItems.forEach(item => {
+      item.addEventListener('click', handleNavClick);
+    });
+
+    return () => {
+      navItems.forEach(item => {
+        item.removeEventListener('click', handleNavClick);
+      });
+    };
+  }, []);
+
 
   function openProjectForm(event: MouseEvent<HTMLButtonElement>) {
     projectTrigger.current = event.currentTarget;
@@ -237,6 +256,11 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
     setOpenedAppId(appId);
     setActiveView('apps');
   }
+
+  function toggleSidebar() {
+    setSidebarOpen(!sidebarOpen);
+  }
+
 
   function selectWorkspace(id: string) {
     const next = workspaces.find((workspace) => workspace.id === id);
@@ -536,7 +560,7 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
         </Button>,
         settingsSlot
       )}
-      <aside className="sidebar">
+      <aside className={`sidebar${sidebarOpen ? ' open' : ''}`}>
         <Brand />
         <div className="workspace-label">WORKSPACE</div>
         {workspaces.length > 1 && (
@@ -570,9 +594,14 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
           <p>Your user ID: <code>{user.id}</code></p>
         </details>
       </aside>
+      <div 
+        className={`sidebar-overlay${sidebarOpen ? ' active' : ''}`}
+        onClick={() => setSidebarOpen(false)}
+      />
 
       <main className="main-content">
         <header className="topbar">
+          <button className="nav-toggle" onClick={toggleSidebar} title="Toggle menu" type="button">☰</button>
           <div className="breadcrumb">{activeWorkspace?.name ?? 'Workspace'} <span>/</span> {pageName}</div>
         </header>
         <div aria-label="Tool options" className="tool-toolbar" ref={setToolToolbarSlot} role="region" />
@@ -595,11 +624,41 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
 
             <WorkspaceInvitations onAccepted={(workspaceId) => void loadDashboard(loginTarget, workspaceId)} />
 
-            {activeWorkspace && workspaceRole && <div className="overview-grid" aria-label="Workspace overview">
-              <div className="overview-card"><span>WORKSPACE</span><strong>{activeWorkspace.name}</strong><small>{workspaceRole === 'viewer' ? 'Read-only access' : `${workspaceRole[0].toUpperCase()}${workspaceRole.slice(1)} access`}</small></div>
-              <div className="overview-card"><span>PROJECTS</span><strong>{projects.length}</strong><small>Current workspace projects</small></div>
-              <div className="overview-card"><span>ACTIVE</span><strong>{projects.filter((project) => project.status === 'active').length}</strong><small>Projects in progress</small></div>
-            </div>}
+                        {activeWorkspace && workspaceRole && (
+              <div className="dashboard-hero">
+                <div className="dashboard-hero-content">
+                  <h2 className="dashboard-hero-title">Welcome back!</h2>
+                  <p className="dashboard-hero-description">
+                    Here's your workspace overview for {activeWorkspace.name}.
+                  </p>
+                  <div className="dashboard-metrics">
+                    <div className="metric-card">
+                      <span className="metric-label">Total Projects</span>
+                      <div className="metric-value">{projects.length}</div>
+                      <span className="metric-change neutral">
+                        {projects.filter((p) => p.status === 'active').length} active
+                      </span>
+                    </div>
+                    <div className="metric-card">
+                      <span className="metric-label">Active Projects</span>
+                      <div className="metric-value">
+                        {projects.filter((p) => p.status === 'active').length}
+                      </div>
+                      <span className="metric-change positive">In progress</span>
+                    </div>
+                    <div className="metric-card">
+                      <span className="metric-label">Your Role</span>
+                      <div className="metric-value" style={{ fontSize: 'var(--font-lg)' }}>
+                        {workspaceRole === 'viewer' ? 'Read-only' : workspaceRole[0].toUpperCase() + workspaceRole.slice(1)}
+                      </div>
+                      <span className="metric-change neutral">
+                        {workspaceRole === 'owner' ? 'Full control' : workspaceRole === 'editor' ? 'Can edit' : 'View only'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
             {activeWorkspace && workspaceRole && !showWorkspaceForm && <WorkspaceDashboardApps key={activeWorkspace.id}
               workspaceId={activeWorkspace.id} onOpen={openWorkspaceApp} onShop={openAppShop} />}
             {!showWorkspaceForm && <div className="dashboard-section-heading"><h2>Projects</h2></div>}
@@ -621,27 +680,71 @@ function App({ settingsSlot }: { settingsSlot: HTMLElement | null }) {
                 </div>
               </form>
             ) : !activeWorkspace ? (
-              <div className="empty-state">
-                <div className="empty-icon">⌂</div>
-                <h2>Start with a workspace</h2>
-                <p>Create a workspace to keep projects and tools together.</p>
-                <Button appearance="primary" onClick={openWorkspaceForm} type="button">Create workspace</Button>
+              <div className="empty-state-container">
+                <div className="empty-state-icon">🏢</div>
+                <h2 className="empty-state-title">Start with a workspace</h2>
+                <p className="empty-state-description">
+                  Create a workspace to bring your projects, people, and tools together.
+                </p>
+                <div className="empty-state-actions">
+                  <button className="empty-state-action-primary" onClick={openWorkspaceForm} type="button">
+                    Create Workspace
+                  </button>
+                </div>
               </div>
             ) : projects.length === 0 ? (
-              <div className="empty-state">
-                <div className="empty-icon">▦</div>
-                <h2>No projects yet</h2>
-                <p>{workspaceRole === 'viewer' ? 'There are no projects to view in this workspace.' : 'Create the first project to start organizing this workspace.'}</p>
-                {(workspaceRole === 'owner' || workspaceRole === 'editor') && <Button appearance="primary" onClick={openProjectForm} type="button">Create project</Button>}
+              <div className="empty-state-container">
+                <div className="empty-state-icon">📊</div>
+                <h2 className="empty-state-title">No projects yet</h2>
+                <p className="empty-state-description">
+                  {workspaceRole === 'viewer' 
+                    ? 'There are no projects to view in this workspace yet.' 
+                    : 'Create your first project to start organizing this workspace.'}
+                </p>
+                <div className="empty-state-actions">
+                  {(workspaceRole === 'owner' || workspaceRole === 'editor') && (
+                    <>
+                      <button className="empty-state-action-primary" onClick={openProjectForm} type="button">
+                        Create Project
+                      </button>
+                      <button className="empty-state-action-secondary" onClick={openAppShop} type="button">
+                        Explore Apps
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
             ) : (
-              <div className="directory-table-scroll dashboard-projects">
-                <table className="directory-table">
-                  <thead><tr><th scope="col">Project</th><th scope="col">Status</th></tr></thead>
-                  <tbody>{projects.map((project) => <tr key={project.id}>
-                    <th scope="row">{project.name}</th>
-                    <td><Badge appearance="tint" color={project.status === 'active' ? 'success' : project.status === 'on_hold' ? 'warning' : 'informative'}>{project.status.replace('_', ' ')}</Badge></td>
-                  </tr>)}</tbody>
+              <div className="sortable-table">
+                <table className="data-table dashboard-projects">
+                  <thead>
+                    <tr>
+                      <th scope="col">
+                        <span className="sortable-header">
+                          Project Name
+                          <span className="sort-indicator"></span>
+                        </span>
+                      </th>
+                      <th scope="col">
+                        <span className="sortable-header">
+                          Status
+                          <span className="sort-indicator"></span>
+                        </span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {projects.map((project) => (
+                      <tr key={project.id}>
+                        <th scope="row">{project.name}</th>
+                        <td>
+                          <span className={`status-badge ${project.status}`}>
+                            {project.status.replace('_', ' ')}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
                 </table>
               </div>
             )}

@@ -246,12 +246,22 @@ export function WorkspaceDirectory({ workspaceId, canEdit, onProjectChanged, onB
       {notice && <p className="muted" role="status">{notice}</p>}
       {!rows ? <p className="muted">{error ? 'Workspace records are unavailable.' : 'Loading workspace records...'}</p>
         : rows.length === 0 ? <p className="muted">No {kind} in this workspace.</p>
-          : <div className="directory-table-scroll">
-            <table className="directory-table">
+          : <div className="sortable-table">
+            <table className="data-table">
               <thead><tr>
-                {kind === 'clients' ? <><th>Name</th><th>Industry</th><th>Status</th></>
-                  : kind === 'projects' ? <><th>Name</th><th>Client</th><th>Code</th><th>Status</th><th>Billable</th></>
-                    : <><th>Name</th><th>Role</th><th>Department</th><th>Employment</th><th>Capacity</th></>}
+                {kind === 'clients' ? <><th><span className="sortable-header">Name<span className="sort-indicator"></span></span></th>
+                <th><span className="sortable-header">Industry<span className="sort-indicator"></span></span></th>
+                <th><span className="sortable-header">Status<span className="sort-indicator"></span></span></th></>
+                  : kind === 'projects' ? <><th><span className="sortable-header">Name<span className="sort-indicator"></span></span></th>
+                <th><span className="sortable-header">Client<span className="sort-indicator"></span></span></th>
+                <th><span className="sortable-header">Code<span className="sort-indicator"></span></span></th>
+                <th><span className="sortable-header">Status<span className="sort-indicator"></span></span></th>
+                <th><span className="sortable-header">Billable<span className="sort-indicator"></span></span></th></>
+                    : <><th><span className="sortable-header">Name<span className="sort-indicator"></span></span></th>
+                <th><span className="sortable-header">Role<span className="sort-indicator"></span></span></th>
+                <th><span className="sortable-header">Department<span className="sort-indicator"></span></span></th>
+                <th><span className="sortable-header">Employment<span className="sort-indicator"></span></span></th>
+                <th><span className="sortable-header">Capacity<span className="sort-indicator"></span></span></th></>}
                 <th>Archived</th><th>Actions</th>
               </tr></thead>
               <tbody>
