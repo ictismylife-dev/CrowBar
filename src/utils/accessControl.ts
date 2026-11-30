@@ -1,3 +1,4 @@
+import React from 'react';
 import type { WorkspaceRole } from '../types';
 
 /**
@@ -120,9 +121,9 @@ export function withAccessControl<P extends object>(
       (userRole === role || AccessControl.hasHigherRole(userRole, role)));
 
     if (!hasAccess) {
-      return fallback ?? <p className="access-denied">You don't have permission to view this content.</p>;
+      return fallback ?? React.createElement('p', { className: 'access-denied' }, "You don't have permission to view this content.");
     }
 
-    return <Component {...props} />;
+    return React.createElement(Component, props as P);
   };
 }
