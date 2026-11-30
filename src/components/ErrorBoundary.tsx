@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, RotateCcw } from 'lucide-react';
+import { AlertTriangleRegular, ArrowSyncRegular } from '@fluentui/react-icons';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -53,7 +53,7 @@ export class ErrorBoundary extends React.Component<
           <div className="max-w-lg w-full rounded-2xl border border-rose-800/70 bg-slate-900 p-6 shadow-2xl space-y-4">
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center shrink-0">
-                <AlertTriangle className="w-5 h-5" />
+                <AlertTriangleRegular style={{ fontSize: '20px' }} />
               </div>
               <div className="min-w-0">
                 <h1 className="text-base font-bold text-slate-100">
@@ -81,7 +81,7 @@ export class ErrorBoundary extends React.Component<
                 onClick={() => window.location.reload()}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <ArrowSyncRegular style={{ fontSize: '14px' }} />
                 <span>Reload Workspace</span>
               </button>
             </div>
