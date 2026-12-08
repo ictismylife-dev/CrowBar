@@ -1,4 +1,17 @@
 import type { AppInputPayload, AuthUser, LauncherApp } from '../shared/types.ts';
+import {
+  getStaticConfigStatus,
+  staticClaimPocAdmin,
+  staticCreateApp,
+  staticDeleteApp,
+  staticFetchApps,
+  staticLoginAccount,
+  staticLogoutAccount,
+  staticRecordAppLaunch,
+  staticRefreshAuthSession,
+  staticRegisterAccount,
+  staticUpdateApp,
+} from './static-client.ts';
 
 export class ApiError extends Error {
   status: number;
@@ -18,6 +31,41 @@ export interface AuthResponse {
   refreshToken: string | null;
   requiresEmailConfirmation?: boolean;
   message?: string;
+}
+
+export interface ConfigStatusResponse {
+  configured: boolean;
+  pocClaimable: boolean;
+  pocReady: boolean;
+}
+
+type BackendMode = 'server' | 'static';
+let resolvedBackendMode: BackendMode | null = null;
+let modeDetectionPromise: Promise<BackendMode> | null = null;
+
+async function ensureBackendMode(): Promise<BackendMode> {
+  if (resolvedBackendMode) {
+    return resolvedBackendMode;
+  }
+  if (!modeDetectionPromise) {
+    modeDetectionPromise = (async () => {
+      try {
+        const res = await fetch('./api/config/status', {
+          headers: { Accept: 'application/json' },
+        });
+        const contentType = res.headers.get('content-type') || '';
+        if (res.ok && contentType.includes('application/json')) {
+          resolvedBackendMode = 'server';
+          return 'server';
+        }
+      } catch {
+        // Static host or offline
+      }
+      resolvedBackendMode = 'static';
+      return 'static';
+    })();
+  }
+  return modeDetectionPromise;
 }
 
 async function requestJson<T>(
@@ -50,55 +98,124 @@ async function requestJson<T>(
   return payload as T;
 }
 
-export interface ConfigStatusResponse {
-  configured: boolean;
-  pocClaimable: boolean;
-  pocReady: boolean;
+function wrapStaticError(err: unknown): never {
+  if (err instanceof ApiError) throw err;
+  const typed = err as Error & { code?: string };
+  throw new ApiError(typed.message || 'Request failed', 400, typed.code);
 }
 
-export function getConfigStatus() {
-  return requestJson<ConfigStatusResponse>('/api/config/status');
+export async function getConfigStatus(): Promise<ConfigStatusResponse> {
+  const mode = await ensureBackendMode();
+  if (mode === 'static') {
+    return getStaticConfigStatus();
+  }
+  return requestJson<ConfigStatusResponse>('./api/config/status');
 }
 
-export function claimPocAdminAccount(data: { username: string; password: string }) {
-  return requestJson<AuthResponse>('/api/auth/poc-setup', {
+export async function claimPocAdminAccount(data: {
+  username: string;
+  password: string;
+}): Promise<AuthResponse> {
+  const mode = await ensureBackendMode();
+  if (mode === 'static') {
+    try {
+      return await staticClaimPocAdmin(data.username, data.password);
+    } catch (err) {
+      wrapStaticError(err);
+    }
+  }
+  return requestJson<AuthResponse>('./api/auth/poc-setup', {
     method: 'POST',
     body: JSON.stringify(data),
   });
 }
 
-export function registerAccount(data: { fullName: string; email: string; password: string }) {
-  return requestJson<AuthResponse>('/api/auth/register', {
+export async function registerAccount(data: {
+  fullName: string;
+  email: string;
+  password: string;
+}): Promise<AuthResponse> {
+  const mode = await ensureBackendMode();
+  if (mode === 'static') {
+    try {
+      return await staticRegisterAccount(data);
+    } catch (err) {
+      wrapStaticError(err);
+    }
+  }
+  return requestJson<AuthResponse>('./api/auth/register', {
     method: 'POST',
     body: JSON.stringify(data),
   });
 }
 
-export function loginAccount(data: { identifier: string; password: string }) {
-  return requestJson<AuthResponse>('/api/auth/login', {
+export async function loginAccount(data: {
+  identifier: string;
+  password: string;
+}): Promise<AuthResponse> {
+  const mode = await ensureBackendMode();
+  if (mode === 'static') {
+    try {
+      return await staticLoginAccount(data);
+    } catch (err) {
+      wrapStaticError(err);
+    }
+  }
+  return requestJson<AuthResponse>('./api/auth/login', {
     method: 'POST',
     body: JSON.stringify(data),
   });
 }
 
-export function refreshAuthSession(refreshToken: string) {
-  return requestJson<AuthResponse>('/api/auth/refresh', {
+export async function refreshAuthSession(refreshToken: string): Promise<AuthResponse> {
+  const mode = await ensureBackendMode();
+  if (mode === 'static') {
+    try {
+      return await staticRefreshAuthSession(refreshToken);
+    } catch (err) {
+      wrapStaticError(err);
+    }
+  }
+  return requestJson<AuthResponse>('./api/auth/refresh', {
     method: 'POST',
     body: JSON.stringify({ refreshToken }),
   });
 }
 
-export function logoutAccount(token: string | null) {
-  return requestJson<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }, token);
+export async function logoutAccount(token: string | null): Promise<{ ok: boolean }> {
+  const mode = await ensureBackendMode();
+  if (mode === 'static') {
+    return staticLogoutAccount(token);
+  }
+  return requestJson<{ ok: boolean }>('./api/auth/logout', { method: 'POST' }, token);
 }
 
-export function fetchApps(token: string) {
-  return requestJson<{ apps: LauncherApp[] }>('/api/apps', {}, token);
+export async function fetchApps(token: string): Promise<{ apps: LauncherApp[] }> {
+  const mode = await ensureBackendMode();
+  if (mode === 'static') {
+    try {
+      return await staticFetchApps(token);
+    } catch (err) {
+      wrapStaticError(err);
+    }
+  }
+  return requestJson<{ apps: LauncherApp[] }>('./api/apps', {}, token);
 }
 
-export function createApp(token: string, payload: AppInputPayload) {
+export async function createApp(
+  token: string,
+  payload: AppInputPayload
+): Promise<{ app: LauncherApp }> {
+  const mode = await ensureBackendMode();
+  if (mode === 'static') {
+    try {
+      return await staticCreateApp(token, payload);
+    } catch (err) {
+      wrapStaticError(err);
+    }
+  }
   return requestJson<{ app: LauncherApp }>(
-    '/api/apps',
+    './api/apps',
     {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -107,9 +224,21 @@ export function createApp(token: string, payload: AppInputPayload) {
   );
 }
 
-export function updateApp(token: string, id: string, payload: Partial<AppInputPayload>) {
+export async function updateApp(
+  token: string,
+  id: string,
+  payload: Partial<AppInputPayload>
+): Promise<{ app: LauncherApp }> {
+  const mode = await ensureBackendMode();
+  if (mode === 'static') {
+    try {
+      return await staticUpdateApp(token, id, payload);
+    } catch (err) {
+      wrapStaticError(err);
+    }
+  }
   return requestJson<{ app: LauncherApp }>(
-    `/api/apps/${encodeURIComponent(id)}`,
+    `./api/apps/${encodeURIComponent(id)}`,
     {
       method: 'PATCH',
       body: JSON.stringify(payload),
@@ -118,17 +247,36 @@ export function updateApp(token: string, id: string, payload: Partial<AppInputPa
   );
 }
 
-export function deleteApp(token: string, id: string) {
+export async function deleteApp(token: string, id: string): Promise<{ deletedId: string }> {
+  const mode = await ensureBackendMode();
+  if (mode === 'static') {
+    try {
+      return await staticDeleteApp(token, id);
+    } catch (err) {
+      wrapStaticError(err);
+    }
+  }
   return requestJson<{ deletedId: string }>(
-    `/api/apps/${encodeURIComponent(id)}`,
+    `./api/apps/${encodeURIComponent(id)}`,
     { method: 'DELETE' },
     token
   );
 }
 
-export function recordAppLaunch(token: string, id: string) {
+export async function recordAppLaunch(
+  token: string,
+  id: string
+): Promise<{ app: LauncherApp }> {
+  const mode = await ensureBackendMode();
+  if (mode === 'static') {
+    try {
+      return await staticRecordAppLaunch(token, id);
+    } catch (err) {
+      wrapStaticError(err);
+    }
+  }
   return requestJson<{ app: LauncherApp }>(
-    `/api/apps/${encodeURIComponent(id)}/launch`,
+    `./api/apps/${encodeURIComponent(id)}/launch`,
     { method: 'POST' },
     token
   );

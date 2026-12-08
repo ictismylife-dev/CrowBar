@@ -1,5 +1,6 @@
 import { AlertCircle, CheckCircle2, Eye, EyeOff, KeyRound, Loader2, Shield } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import workbenchHeroImg from '../assets/images/crowbar_workbench_hero_1796724519855.jpg';
 import {
   claimPocAdminAccount,
   loginAccount,
@@ -197,7 +198,7 @@ export function AuthView({
         <section className="relative hidden overflow-hidden border-r border-white/[0.08] bg-[#141A23] lg:col-span-5 lg:flex lg:flex-col lg:justify-end">
           {!imageFailed ? (
             <img
-              src="/src/assets/images/crowbar_workbench_hero_1796724519855.jpg"
+              src={workbenchHeroImg}
               alt="Dark machined steel and anodized aluminum precision workbench surface"
               referrerPolicy="no-referrer"
               onError={() => setImageFailed(true)}
@@ -243,7 +244,8 @@ export function AuthView({
                     </p>
                     <p className="mt-1 text-xs leading-relaxed text-amber-100/90">
                       Add <span className="font-mono text-white">SUPABASE_URL</span> and{' '}
-                      <span className="font-mono text-white">SUPABASE_ANON_KEY</span> in AI Studio Secrets, then apply the table schema in your Supabase SQL Editor.
+                      <span className="font-mono text-white">SUPABASE_ANON_KEY</span> in AI Studio Secrets (or{' '}
+                      <span className="font-mono text-white">VITE_SUPABASE_*</span> for GitHub Pages), then run the table schema in your Supabase SQL Editor.
                     </p>
                     <button
                       type="button"
