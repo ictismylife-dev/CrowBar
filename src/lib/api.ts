@@ -8,7 +8,6 @@ import {
   staticLoginAccount,
   staticLogoutAccount,
   staticRecordAppLaunch,
-  staticRefreshAuthSession,
   staticRegisterAccount,
   staticUpdateApp,
 } from './static-client.ts';
@@ -35,6 +34,7 @@ export interface AuthResponse {
 
 export interface ConfigStatusResponse {
   configured: boolean;
+  provider?: 'aws-rds';
   pocClaimable: boolean;
   pocReady: boolean;
 }
@@ -43,6 +43,28 @@ type BackendMode = 'server' | 'static';
 let resolvedBackendMode: BackendMode | null = null;
 let modeDetectionPromise: Promise<BackendMode> | null = null;
 
+function getApiBasePrefix(): string {
+  const configured = import.meta.env.VITE_API_BASE_URL?.trim();
+  if (!configured) {
+    return '.';
+  }
+  try {
+    const parsed = new URL(configured);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return configured.replace(/\/+$/, '');
+    }
+  } catch {
+    // Ignore invalid VITE_API_BASE_URL and use relative origin
+  }
+  return '.';
+}
+
+function buildApiUrl(route: string): string {
+  const base = getApiBasePrefix();
+  const normalizedRoute = route.startsWith('/') ? route : `/${route}`;
+  return `${base}${normalizedRoute}`;
+}
+
 async function ensureBackendMode(): Promise<BackendMode> {
   if (resolvedBackendMode) {
     return resolvedBackendMode;
@@ -50,7 +72,7 @@ async function ensureBackendMode(): Promise<BackendMode> {
   if (!modeDetectionPromise) {
     modeDetectionPromise = (async () => {
       try {
-        const res = await fetch('./api/config/status', {
+        const res = await fetch(buildApiUrl('/api/config/status'), {
           headers: { Accept: 'application/json' },
         });
         const contentType = res.headers.get('content-type') || '';
@@ -69,7 +91,7 @@ async function ensureBackendMode(): Promise<BackendMode> {
 }
 
 async function requestJson<T>(
-  url: string,
+  route: string,
   options: RequestInit = {},
   token?: string | null
 ): Promise<T> {
@@ -81,7 +103,7 @@ async function requestJson<T>(
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const response = await fetch(url, {
+  const response = await fetch(buildApiUrl(route), {
     ...options,
     headers,
   });
@@ -109,7 +131,7 @@ export async function getConfigStatus(): Promise<ConfigStatusResponse> {
   if (mode === 'static') {
     return getStaticConfigStatus();
   }
-  return requestJson<ConfigStatusResponse>('./api/config/status');
+  return requestJson<ConfigStatusResponse>('/api/config/status');
 }
 
 export async function claimPocAdminAccount(data: {
@@ -124,7 +146,7 @@ export async function claimPocAdminAccount(data: {
       wrapStaticError(err);
     }
   }
-  return requestJson<AuthResponse>('./api/auth/poc-setup', {
+  return requestJson<AuthResponse>('/api/auth/poc-setup', {
     method: 'POST',
     body: JSON.stringify(data),
   });
@@ -138,12 +160,12 @@ export async function registerAccount(data: {
   const mode = await ensureBackendMode();
   if (mode === 'static') {
     try {
-      return await staticRegisterAccount(data);
+      return await staticRegisterAccount();
     } catch (err) {
       wrapStaticError(err);
     }
   }
-  return requestJson<AuthResponse>('./api/auth/register', {
+  return requestJson<AuthResponse>('/api/auth/register', {
     method: 'POST',
     body: JSON.stringify(data),
   });
@@ -161,24 +183,9 @@ export async function loginAccount(data: {
       wrapStaticError(err);
     }
   }
-  return requestJson<AuthResponse>('./api/auth/login', {
+  return requestJson<AuthResponse>('/api/auth/login', {
     method: 'POST',
     body: JSON.stringify(data),
-  });
-}
-
-export async function refreshAuthSession(refreshToken: string): Promise<AuthResponse> {
-  const mode = await ensureBackendMode();
-  if (mode === 'static') {
-    try {
-      return await staticRefreshAuthSession(refreshToken);
-    } catch (err) {
-      wrapStaticError(err);
-    }
-  }
-  return requestJson<AuthResponse>('./api/auth/refresh', {
-    method: 'POST',
-    body: JSON.stringify({ refreshToken }),
   });
 }
 
@@ -187,7 +194,7 @@ export async function logoutAccount(token: string | null): Promise<{ ok: boolean
   if (mode === 'static') {
     return staticLogoutAccount(token);
   }
-  return requestJson<{ ok: boolean }>('./api/auth/logout', { method: 'POST' }, token);
+  return requestJson<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }, token);
 }
 
 export async function fetchApps(token: string): Promise<{ apps: LauncherApp[] }> {
@@ -199,7 +206,7 @@ export async function fetchApps(token: string): Promise<{ apps: LauncherApp[] }>
       wrapStaticError(err);
     }
   }
-  return requestJson<{ apps: LauncherApp[] }>('./api/apps', {}, token);
+  return requestJson<{ apps: LauncherApp[] }>('/api/apps', {}, token);
 }
 
 export async function createApp(
@@ -215,7 +222,7 @@ export async function createApp(
     }
   }
   return requestJson<{ app: LauncherApp }>(
-    './api/apps',
+    '/api/apps',
     {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -238,7 +245,7 @@ export async function updateApp(
     }
   }
   return requestJson<{ app: LauncherApp }>(
-    `./api/apps/${encodeURIComponent(id)}`,
+    `/api/apps/${encodeURIComponent(id)}`,
     {
       method: 'PATCH',
       body: JSON.stringify(payload),
@@ -257,7 +264,7 @@ export async function deleteApp(token: string, id: string): Promise<{ deletedId:
     }
   }
   return requestJson<{ deletedId: string }>(
-    `./api/apps/${encodeURIComponent(id)}`,
+    `/api/apps/${encodeURIComponent(id)}`,
     { method: 'DELETE' },
     token
   );
@@ -276,7 +283,7 @@ export async function recordAppLaunch(
     }
   }
   return requestJson<{ app: LauncherApp }>(
-    `./api/apps/${encodeURIComponent(id)}/launch`,
+    `/api/apps/${encodeURIComponent(id)}/launch`,
     { method: 'POST' },
     token
   );

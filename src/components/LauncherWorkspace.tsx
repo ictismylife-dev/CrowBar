@@ -371,7 +371,7 @@ export function LauncherWorkspace({
                 </h1>
                 <p className="mt-1 text-sm text-slate-400 tabular-nums">
                   {loading
-                    ? 'Loading applications from Supabase...'
+                    ? 'Loading applications from AWS RDS...'
                     : `${filteredApps.length} of ${apps.length} ${
                         apps.length === 1 ? 'application' : 'applications'
                       }`}
@@ -427,12 +427,14 @@ export function LauncherWorkspace({
                     <div className="flex items-center gap-2.5 text-amber-400">
                       <Database className="h-5 w-5" aria-hidden="true" />
                       <h2 className="text-lg font-semibold text-slate-100">
-                        Initialize Supabase Applications Table
+                        Initialize AWS RDS Database Tables
                       </h2>
                     </div>
                     <p className="mt-2 text-sm leading-relaxed text-slate-300">
-                      Your Supabase account is authenticated, but the{' '}
-                      <span className="font-mono text-amber-300">public.applications</span> table does not exist yet. Copy and run the schema script in your Supabase SQL Editor, then click retry.
+                      The server connected to AWS RDS PostgreSQL, but the{' '}
+                      <span className="font-mono text-amber-300">public.users</span> and{' '}
+                      <span className="font-mono text-amber-300">public.applications</span> tables do not exist yet. Run{' '}
+                      <span className="font-mono text-slate-100">rds/schema.sql</span> against your database, then click retry.
                     </p>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">

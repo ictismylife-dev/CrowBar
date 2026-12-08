@@ -1,68 +1,100 @@
 # CrowBar
 
-CrowBar is a web application and internal tool launcher with account registration, login, and personal workspace organization backed by Supabase.
+CrowBar is a web application and internal tool launcher with account registration, login, and personal workspace organization backed by **AWS RDS (PostgreSQL)**.
 
 ## Features
 
-- **Account Registration & Login**: Email/password sign-up and sign-in via Supabase Auth, plus an optional first-run PoC admin setup for quick testing before connecting Supabase.
+- **Account Registration & Login**: Email/password registration and login stored in AWS RDS PostgreSQL (`public.users`) with salted `scrypt` password hashes and HMAC-signed session tokens, plus an optional PoC testing account for quick trials.
 - **Application Directory**: Create, edit, remove, and launch custom HTTP/HTTPS application cards with custom icons, categories, and notes.
 - **Instant Discovery**: Filter by category in the sidebar, sort by recently added, most launched, recently launched, or name, and search with the `/` keyboard shortcut.
-- **Launch Tracking**: Opens target applications safely in a new browser tab while tracking launch counts and timestamps.
-- **Dual Hosting Support**: Runs with an Express backend (`server.ts`) or as a pure static site on GitHub Pages (`./dist`).
+- **Launch Tracking**: Opens target applications safely in a new browser tab while recording launch counts and timestamps in PostgreSQL.
+- **Flexible Deployment**: Run full-stack with the Express server (`server.ts`) connected to AWS RDS, or host the static frontend on GitHub Pages pointing to your deployed CrowBar API via `VITE_API_BASE_URL`.
 
 ---
 
 ## Prerequisites
 
-- **Node.js 22+**
-- A **Supabase** project (optional if testing only with PoC mode)
+- **Node.js 22+** (or **Bun**)
+- An **AWS RDS for PostgreSQL** instance (optional if testing only with PoC mode)
 
 ---
 
-## Supabase Setup
+## AWS RDS / Aurora Setup
 
-1. Open your Supabase project and navigate to **SQL Editor**.
-2. Run the contents of [`supabase/schema.sql`](supabase/schema.sql) to create the `public.applications` table and Row-Level Security (RLS) policies.
-   *(You can also copy this SQL directly from the **SQL Schema** button inside the app.)*
-3. Copy your **Project URL** and **Anon Key** from **Project Settings -> API**.
+1. Create a PostgreSQL instance or Aurora PostgreSQL cluster in **AWS RDS** and ensure your server's IP/security group can reach port `5432`.
+2. Apply the schema in [`rds/schema.sql`](rds/schema.sql):
+   ```bash
+   psql "host=<RDS_HOST> port=5432 dbname=<RDS_DATABASE> user=<RDS_USER> sslmode=require" -f rds/schema.sql
+   ```
+   *(You can also copy the SQL directly from the **SQL Schema** button inside the app.)*
+3. Configure your server environment variables (see `.env.example`):
+
+   **Option A — AWS RDS IAM Database Authentication (pre-configured default):**
+   CrowBar defaults to your Aurora PostgreSQL cluster (`eu-north-1`, `crowbar.cluster-ch8m6ay60680.eu-north-1.rds.amazonaws.com`, port `5432`, database `postgres`, user `crowbar_db`, SSL enabled with `rejectUnauthorized: false`) and allows overriding any value via environment variables:
+   ```env
+   RDS_AUTH_MODE="iam"
+   RDS_REGION="eu-north-1"
+   RDS_HOST="crowbar.cluster-ch8m6ay60680.eu-north-1.rds.amazonaws.com"
+   RDS_PORT="5432"
+   RDS_DATABASE="postgres"
+   RDS_USER="crowbar_db"
+   RDS_SSL="true"
+   # Required when running outside an AWS IAM role (ECS/EC2/App Runner):
+   AWS_REGION="eu-north-1"
+   AWS_ACCESS_KEY_ID="your-access-key-id"
+   AWS_SECRET_ACCESS_KEY="your-secret-access-key"
+   ```
+   CrowBar uses `@aws-sdk/rds-signer` with a per-connection async password provider on `pg.Pool`, automatically generating a fresh 15-minute IAM auth token for every new database connection. Test connectivity anytime with `bun run db:check`.
+
+   **Option B — Standard PostgreSQL Password Authentication:**
+   ```env
+   RDS_AUTH_MODE="password"
+   RDS_HOST="your-instance.region.rds.amazonaws.com"
+   RDS_PORT="5432"
+   RDS_DATABASE="postgres"
+   RDS_USER="postgres"
+   RDS_PASSWORD="your-rds-password"
+   RDS_SSL="true"
+   ```
+   *(Optional for either mode: set `RDS_CA_CERT` and `RDS_SSL_REJECT_UNAUTHORIZED="true"` to pin the AWS RDS CA bundle.)*
 
 ---
 
-## Local Development (Full-Stack Server)
+## Migrating Existing Data from Supabase to AWS RDS
+
+See [`rds/migrate-from-supabase.sql`](rds/migrate-from-supabase.sql) for the complete step-by-step migration guide:
+
+1. Apply `rds/schema.sql` on your AWS RDS PostgreSQL database.
+2. Export `public.applications` and `auth.users` metadata from Supabase using `psql \copy`.
+3. Load the CSVs into the staging tables in AWS RDS (`public.supabase_users_staging` and `public.supabase_applications_staging`).
+4. Because Supabase GoTrue uses internal `bcrypt` hashes in `auth.users`, migrated users register fresh `scrypt` passwords in CrowBar; running the transfer `INSERT ... SELECT` in `rds/migrate-from-supabase.sql` automatically re-links their historical application cards by email address.
+
+---
+
+## Local Development
 
 1. Install dependencies:
    ```bash
-   npm install
+   bun install
    ```
-2. Create a `.env` file based on `.env.example` and configure your credentials:
-   ```env
-   SUPABASE_URL="https://your-project.supabase.co"
-   SUPABASE_ANON_KEY="your-supabase-anon-key"
-
-   # Optional: pre-configure PoC testing credentials
-   POC_ADMIN_USERNAME="admin"
-   POC_ADMIN_PASSWORD="your-test-password"
-   ```
-3. Start the development server on port `3000`:
+2. Create a `.env` file from `.env.example` with your AWS RDS credentials (or set `POC_ADMIN_USERNAME` and `POC_ADMIN_PASSWORD` for PoC testing).
+3. Start the Express + Vite development server on port `3000`:
    ```bash
-   npm run dev
+   bun run dev
    ```
 4. Open `http://localhost:3000`.
 
 ---
 
-## Deploying to GitHub Pages
+## Deploying Frontend to GitHub Pages
 
-CrowBar includes a pre-configured workflow at [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) and builds with relative asset paths (`./`), `.nojekyll`, and a `404.html` SPA fallback.
+CrowBar includes a GitHub Actions workflow at [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) that builds static assets with relative paths (`./`), `.nojekyll`, and a `404.html` SPA fallback.
 
-1. Push the repository to GitHub with `main` as your default branch.
-2. In your GitHub repository, open **Settings -> Pages** and set **Source** to **GitHub Actions**.
-3. *(Optional for live Supabase persistence)* Configure your Supabase project credentials in **Settings -> Secrets and variables -> Actions**:
-   - **Variable**: `VITE_SUPABASE_URL`
-   - **Secret**: `VITE_SUPABASE_ANON_KEY`
-4. Push to `main` (or run the **Deploy CrowBar to GitHub Pages** workflow manually from the **Actions** tab).
+Because browsers cannot connect directly to AWS RDS over PostgreSQL TCP sockets, deploy the Express server (`server.ts`) to a Node host (AWS App Runner, ECS, EC2, or Cloud Run) with your `RDS_*` secrets and `CORS_ORIGIN="https://<your-username>.github.io"`, then:
 
-When hosted statically on GitHub Pages without the Express server, CrowBar automatically detects static mode and communicates directly with your Supabase project (or uses the browser Web Crypto PoC setup if `VITE_SUPABASE_*` variables are omitted).
+1. In GitHub **Settings -> Pages**, set **Source** to **GitHub Actions**.
+2. In GitHub **Settings -> Secrets and variables -> Actions -> Variables**, add `VITE_API_BASE_URL` pointing to your deployed CrowBar Express API URL.
+3. Push to `main` (or trigger the workflow manually). If `VITE_API_BASE_URL` is omitted, the GitHub Pages site runs in browser-local PoC mode.
 
 ---
 
@@ -70,17 +102,18 @@ When hosted statically on GitHub Pages without the Express server, CrowBar autom
 
 | Command | Description |
 | :--- | :--- |
-| `npm run dev` | Runs the Express + Vite development server on port `3000` |
-| `npm run build` | Builds the static production bundle into `dist/` |
-| `npm run start` | Starts the Express production server (`node server.ts`) |
-| `npm run preview` | Previews the built `dist/` bundle locally |
-| `npm run lint` | Runs TypeScript type checking (`tsc --noEmit`) |
-| `npm run clean` | Removes `dist/` and generated server artifacts |
+| `bun run dev` | Runs the Express + Vite development server on port `3000` |
+| `bun run build` | Builds the static production bundle into `dist/` |
+| `bun run start` | Starts the Express production server (`node server.ts`) |
+| `bun run preview` | Previews the built `dist/` bundle locally |
+| `bun run lint` | Runs TypeScript type checking (`tsc --noEmit`) |
+| `bun run clean` | Removes `dist/` and generated server artifacts |
 
 ---
 
 ## Security Notes
 
-- In server mode (`server.ts`), `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `POC_ADMIN_*` stay strictly on the server and are never bundled into client code.
-- Auth session tokens are held in React memory rather than `localStorage`.
-- All Supabase queries enforce Row-Level Security (`auth.uid() = user_id`), and application launch URLs are validated to allow only `http:` and `https:` protocols.
+- All `RDS_*`, `SESSION_SECRET`, and `POC_ADMIN_*` credentials remain strictly on the server in environment variables and are never bundled into client code.
+- Passwords are salted and hashed on the server with `crypto.scryptSync` and verified using `crypto.timingSafeEqual`.
+- All PostgreSQL queries use parameterized placeholders (`$1, $2, ...`) and enforce `user_id` ownership checks on every read and mutation.
+- Session tokens are stored strictly in React memory (never `localStorage`), and cross-origin access requires an explicit `CORS_ORIGIN` allowlist (never `*`).

@@ -12,7 +12,6 @@ import {
   getConfigStatus,
   logoutAccount,
   recordAppLaunch,
-  refreshAuthSession,
   updateApp,
   type AuthResponse,
   type ConfigStatusResponse,
@@ -74,19 +73,6 @@ export default function App() {
       try {
         return await operation(current.accessToken);
       } catch (err) {
-        if (err instanceof ApiError && err.status === 401 && current.refreshToken) {
-          const refreshed = await refreshAuthSession(current.refreshToken);
-          if (refreshed.accessToken) {
-            const nextSession: SessionState = {
-              user: refreshed.user,
-              accessToken: refreshed.accessToken,
-              refreshToken: refreshed.refreshToken ?? current.refreshToken,
-            };
-            setSession(nextSession);
-            sessionRef.current = nextSession;
-            return await operation(refreshed.accessToken);
-          }
-        }
         if (err instanceof ApiError && err.status === 401) {
           setSession(null);
           setApps([]);
@@ -166,7 +152,7 @@ export default function App() {
   };
 
   const handleLaunchApp = async (app: LauncherApp) => {
-    // Optimistically update launch count in UI while persisting in Supabase
+    // Optimistically update launch count in UI while persisting in AWS RDS
     const optimisticTime = new Date().toISOString();
     setApps((prev) =>
       prev.map((item) =>

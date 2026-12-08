@@ -4,7 +4,6 @@ import fs from 'fs';
 import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import type { User } from '@supabase/supabase-js';
 import {
   claimPocAdmin,
   createPocApp,
@@ -20,20 +19,31 @@ import {
   verifyPocToken,
 } from './src/server/poc-auth.ts';
 import {
-  createSupabaseAuthClient,
-  createSupabaseUserClient,
-  isSupabaseConfigured,
-} from './src/server/supabase.ts';
+  isAwsCredentialsError,
+  isPgSchemaMissingError,
+  isPgUniqueViolationError,
+  isRdsConfigured,
+} from './src/server/rds.ts';
+import {
+  createRdsApp,
+  deleteRdsApp,
+  launchRdsApp,
+  listRdsApps,
+  loginRdsUser,
+  registerRdsUser,
+  revokeRdsSessionToken,
+  updateRdsApp,
+  verifyRdsSessionToken,
+} from './src/server/rds-auth.ts';
 import {
   appInputSchema,
   appUpdateSchema,
   loginSchema,
   pocSetupSchema,
-  refreshSchema,
   registerSchema,
   uuidParamSchema,
 } from './src/server/validation.ts';
-import { APP_ICON_KEYS, type AppIconKey, type AuthUser, type LauncherApp } from './src/shared/types.ts';
+import type { AuthUser } from './src/shared/types.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -44,82 +54,57 @@ interface AuthenticatedRequest extends Request {
   isPocSession?: boolean;
 }
 
-interface ApplicationRow {
-  id: string;
-  user_id: string;
-  name: string;
-  url: string;
-  category: string;
-  description: string | null;
-  icon_key: string | null;
-  launch_count: number | null;
-  last_launched_at: string | null;
-  created_at: string;
-  updated_at: string;
+function getAllowedCorsOrigins(): Set<string> {
+  const raw = process.env.CORS_ORIGIN?.trim() ?? '';
+  const origins = raw
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .filter((entry) => entry !== '*');
+  return new Set(origins);
 }
 
-function mapAuthUser(user: User): AuthUser {
-  const metaName =
-    typeof user.user_metadata?.full_name === 'string' ? user.user_metadata.full_name.trim() : '';
-  const fallbackName = user.email ? user.email.split('@')[0] : 'Operator';
-  return {
-    id: user.id,
-    email: user.email ?? '',
-    fullName: metaName || fallbackName,
-  };
-}
-
-function toSafeIconKey(value: string | null): AppIconKey {
-  if (value && (APP_ICON_KEYS as readonly string[]).includes(value)) {
-    return value as AppIconKey;
-  }
-  return 'globe';
-}
-
-function mapAppRow(row: ApplicationRow): LauncherApp {
-  return {
-    id: row.id,
-    userId: row.user_id,
-    name: row.name,
-    url: row.url,
-    category: row.category,
-    description: row.description ?? '',
-    iconKey: toSafeIconKey(row.icon_key),
-    launchCount: row.launch_count ?? 0,
-    lastLaunchedAt: row.last_launched_at,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
-}
-
-function handleSupabaseConfigGuard(res: Response): boolean {
-  if (!isSupabaseConfigured()) {
+function handleRdsConfigGuard(res: Response): boolean {
+  if (!isRdsConfigured()) {
     res.status(503).json({
-      code: 'SUPABASE_NOT_CONFIGURED',
+      code: 'RDS_NOT_CONFIGURED',
       error:
-        'Supabase environment secrets (SUPABASE_URL and SUPABASE_ANON_KEY) are not configured on the server.',
+        'AWS RDS environment variables (RDS_HOST, RDS_USER, and RDS_REGION for IAM auth or RDS_PASSWORD for password auth) are not configured on the server.',
     });
     return false;
   }
   return true;
 }
 
-function handleDatabaseError(res: Response, error: { code?: string; message?: string } | null) {
-  const code = error?.code ?? '';
-  if (code === '42P01' || code === 'PGRST205') {
+function handleDatabaseError(res: Response, err: unknown) {
+  if (isAwsCredentialsError(err)) {
+    return res.status(503).json({
+      code: 'AWS_CREDENTIALS_MISSING',
+      error:
+        'AWS credentials are required to sign the RDS IAM auth token. Configure AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY in Secrets or attach an AWS IAM role with rds-db:connect.',
+    });
+  }
+  if (isPgSchemaMissingError(err)) {
     return res.status(503).json({
       code: 'SCHEMA_MISSING',
       error:
-        'The applications table was not found in your Supabase project. Run supabase/schema.sql in your Supabase SQL Editor.',
+        'Required tables were not found in your AWS RDS PostgreSQL database. Run rds/schema.sql first.',
     });
   }
-  console.error('Supabase database operation failed:', code || 'UNKNOWN');
+  if (isPgUniqueViolationError(err)) {
+    return res.status(409).json({
+      error: 'An account with this email address already exists.',
+    });
+  }
+  const pgCode =
+    err && typeof err === 'object' && 'code' in err ? String((err as { code?: string }).code) : 'UNKNOWN';
+  console.error('AWS RDS database operation failed:', pgCode);
   return res.status(500).json({
     error: 'Unable to complete the database request. Please try again.',
   });
 }
 
-async function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer ')) {
     return res.status(401).json({ error: 'Authentication required.' });
@@ -138,23 +123,19 @@ async function requireAuth(req: AuthenticatedRequest, res: Response, next: NextF
     return next();
   }
 
-  if (!handleSupabaseConfigGuard(res)) {
+  if (!handleRdsConfigGuard(res)) {
     return;
   }
 
-  try {
-    const supabase = createSupabaseAuthClient();
-    const { data, error } = await supabase.auth.getUser(token);
-    if (error || !data.user) {
-      return res.status(401).json({ error: 'Session expired or invalid. Please sign in again.' });
-    }
-    req.authUser = mapAuthUser(data.user);
-    req.accessToken = token;
-    req.isPocSession = false;
-    next();
-  } catch {
-    return res.status(401).json({ error: 'Unable to verify session.' });
+  const rdsUser = verifyRdsSessionToken(token);
+  if (!rdsUser) {
+    return res.status(401).json({ error: 'Session expired or invalid. Please sign in again.' });
   }
+
+  req.authUser = rdsUser;
+  req.accessToken = token;
+  req.isPocSession = false;
+  return next();
 }
 
 async function startServer() {
@@ -163,10 +144,29 @@ async function startServer() {
   app.disable('x-powered-by');
   app.use(express.json({ limit: '64kb' }));
 
+  // Explicit allowlisted CORS for external static frontends (never wildcard on authenticated APIs)
+  const allowedOrigins = getAllowedCorsOrigins();
+  if (allowedOrigins.size > 0) {
+    app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+      const origin = req.headers.origin;
+      if (origin && allowedOrigins.has(origin)) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Vary', 'Origin');
+        res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+      }
+      if (req.method === 'OPTIONS') {
+        return res.status(204).end();
+      }
+      return next();
+    });
+  }
+
   // Configuration status check (never exposes secrets)
   app.get('/api/config/status', (_req: Request, res: Response) => {
     res.json({
-      configured: isSupabaseConfigured(),
+      configured: isRdsConfigured(),
+      provider: 'aws-rds',
       pocClaimable: isPocAdminClaimable(),
       pocReady: getPocEnvCredentials() !== null || hasClaimedPocAdmin(),
     });
@@ -199,9 +199,9 @@ async function startServer() {
     }
   });
 
-  // Register account via Supabase Auth
+  // Register account in AWS RDS PostgreSQL
   app.post('/api/auth/register', async (req: Request, res: Response) => {
-    if (!handleSupabaseConfigGuard(res)) {
+    if (!handleRdsConfigGuard(res)) {
       return;
     }
 
@@ -215,48 +215,19 @@ async function startServer() {
     const { fullName, email, password } = parsed.data;
 
     try {
-      const supabase = createSupabaseAuthClient();
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            full_name: fullName,
-          },
-        },
-      });
-
-      if (error) {
-        const status = error.status && error.status >= 400 && error.status < 500 ? error.status : 400;
-        return res.status(status).json({ error: error.message || 'Registration failed.' });
-      }
-
-      if (!data.user) {
-        return res.status(400).json({ error: 'Unable to create account.' });
-      }
-
-      if (!data.session) {
-        return res.status(201).json({
-          user: mapAuthUser(data.user),
-          accessToken: null,
-          refreshToken: null,
-          requiresEmailConfirmation: true,
-          message: 'Account created. Check your email inbox to confirm your address before signing in.',
-        });
-      }
-
+      const result = await registerRdsUser(fullName, email, password);
       return res.status(201).json({
-        user: mapAuthUser(data.user),
-        accessToken: data.session.access_token,
-        refreshToken: data.session.refresh_token,
+        user: result.user,
+        accessToken: result.accessToken,
+        refreshToken: null,
         requiresEmailConfirmation: false,
       });
-    } catch {
-      return res.status(500).json({ error: 'Registration service is temporarily unavailable.' });
+    } catch (err) {
+      return handleDatabaseError(res, err);
     }
   });
 
-  // Login via PoC admin credentials or Supabase Auth
+  // Login via PoC admin credentials or AWS RDS PostgreSQL
   app.post('/api/auth/login', async (req: Request, res: Response) => {
     const parsed = loginSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -277,10 +248,10 @@ async function startServer() {
       });
     }
 
-    if (!isSupabaseConfigured()) {
+    if (!isRdsConfigured()) {
       return res.status(401).json({
         error: isPocAdminClaimable()
-          ? 'Claim your PoC admin password first or configure Supabase Secrets.'
+          ? 'Claim your PoC admin password first or configure AWS RDS environment variables.'
           : 'Invalid username or password.',
       });
     }
@@ -290,73 +261,29 @@ async function startServer() {
     }
 
     try {
-      const supabase = createSupabaseAuthClient();
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: identifier,
-        password,
-      });
-
-      if (error || !data.session || !data.user) {
-        return res.status(401).json({
-          error: error?.message || 'Invalid email or password.',
-        });
+      const session = await loginRdsUser(identifier, password);
+      if (!session) {
+        return res.status(401).json({ error: 'Invalid email or password.' });
       }
-
       return res.json({
-        user: mapAuthUser(data.user),
-        accessToken: data.session.access_token,
-        refreshToken: data.session.refresh_token,
+        user: session.user,
+        accessToken: session.accessToken,
+        refreshToken: null,
       });
-    } catch {
-      return res.status(500).json({ error: 'Sign-in service is temporarily unavailable.' });
-    }
-  });
-
-  // Refresh session token
-  app.post('/api/auth/refresh', async (req: Request, res: Response) => {
-    if (!handleSupabaseConfigGuard(res)) {
-      return;
-    }
-
-    const parsed = refreshSchema.safeParse(req.body);
-    if (!parsed.success) {
-      return res.status(400).json({ error: 'Refresh token is required.' });
-    }
-
-    try {
-      const supabase = createSupabaseAuthClient();
-      const { data, error } = await supabase.auth.refreshSession({
-        refresh_token: parsed.data.refreshToken,
-      });
-
-      if (error || !data.session || !data.user) {
-        return res.status(401).json({ error: 'Unable to refresh session.' });
-      }
-
-      return res.json({
-        user: mapAuthUser(data.user),
-        accessToken: data.session.access_token,
-        refreshToken: data.session.refresh_token,
-      });
-    } catch {
-      return res.status(500).json({ error: 'Unable to refresh session.' });
+    } catch (err) {
+      return handleDatabaseError(res, err);
     }
   });
 
   // Logout
-  app.post('/api/auth/logout', async (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/auth/logout', (req: AuthenticatedRequest, res: Response) => {
     const header = req.headers.authorization;
     if (header?.startsWith('Bearer ')) {
       const token = header.slice('Bearer '.length).trim();
       if (token.startsWith('poc.')) {
         revokePocToken(token);
-      } else if (isSupabaseConfigured() && token) {
-        try {
-          const supabase = createSupabaseUserClient(token);
-          await supabase.auth.signOut();
-        } catch {
-          // Ignore signOut transport errors and allow client session clear
-        }
+      } else if (token.startsWith('rds.')) {
+        revokeRdsSessionToken(token);
       }
     }
     return res.json({ ok: true });
@@ -374,21 +301,10 @@ async function startServer() {
     }
 
     try {
-      const supabase = createSupabaseUserClient(req.accessToken!);
-      const { data, error } = await supabase
-        .from('applications')
-        .select('*')
-        .eq('user_id', req.authUser!.id)
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        return handleDatabaseError(res, error);
-      }
-
-      const apps = ((data ?? []) as ApplicationRow[]).map(mapAppRow);
+      const apps = await listRdsApps(req.authUser!.id);
       return res.json({ apps });
-    } catch {
-      return res.status(500).json({ error: 'Failed to load applications.' });
+    } catch (err) {
+      return handleDatabaseError(res, err);
     }
   });
 
@@ -409,27 +325,16 @@ async function startServer() {
     }
 
     try {
-      const supabase = createSupabaseUserClient(req.accessToken!);
-      const { data, error } = await supabase
-        .from('applications')
-        .insert({
-          user_id: req.authUser!.id,
-          name,
-          url,
-          category,
-          description,
-          icon_key: iconKey,
-        })
-        .select('*')
-        .single();
-
-      if (error || !data) {
-        return handleDatabaseError(res, error);
-      }
-
-      return res.status(201).json({ app: mapAppRow(data as ApplicationRow) });
-    } catch {
-      return res.status(500).json({ error: 'Failed to create application.' });
+      const created = await createRdsApp(req.authUser!.id, {
+        name,
+        url,
+        category,
+        description,
+        iconKey,
+      });
+      return res.status(201).json({ app: created });
+    } catch (err) {
+      return handleDatabaseError(res, err);
     }
   });
 
@@ -455,36 +360,14 @@ async function startServer() {
       return res.json({ app: updated });
     }
 
-    const updates: Record<string, unknown> = {
-      updated_at: new Date().toISOString(),
-    };
-    if (parsed.data.name !== undefined) updates.name = parsed.data.name;
-    if (parsed.data.url !== undefined) updates.url = parsed.data.url;
-    if (parsed.data.category !== undefined) updates.category = parsed.data.category;
-    if (parsed.data.description !== undefined) updates.description = parsed.data.description;
-    if (parsed.data.iconKey !== undefined) updates.icon_key = parsed.data.iconKey;
-
     try {
-      const supabase = createSupabaseUserClient(req.accessToken!);
-      const { data, error } = await supabase
-        .from('applications')
-        .update(updates)
-        .eq('id', idResult.data)
-        .eq('user_id', req.authUser!.id)
-        .select('*')
-        .maybeSingle();
-
-      if (error) {
-        return handleDatabaseError(res, error);
-      }
-
-      if (!data) {
+      const updated = await updateRdsApp(req.authUser!.id, idResult.data, parsed.data);
+      if (!updated) {
         return res.status(404).json({ error: 'Application not found.' });
       }
-
-      return res.json({ app: mapAppRow(data as ApplicationRow) });
-    } catch {
-      return res.status(500).json({ error: 'Failed to update application.' });
+      return res.json({ app: updated });
+    } catch (err) {
+      return handleDatabaseError(res, err);
     }
   });
 
@@ -504,26 +387,13 @@ async function startServer() {
     }
 
     try {
-      const supabase = createSupabaseUserClient(req.accessToken!);
-      const { data, error } = await supabase
-        .from('applications')
-        .delete()
-        .eq('id', idResult.data)
-        .eq('user_id', req.authUser!.id)
-        .select('id')
-        .maybeSingle();
-
-      if (error) {
-        return handleDatabaseError(res, error);
-      }
-
-      if (!data) {
+      const deletedId = await deleteRdsApp(req.authUser!.id, idResult.data);
+      if (!deletedId) {
         return res.status(404).json({ error: 'Application not found.' });
       }
-
-      return res.json({ deletedId: data.id });
-    } catch {
-      return res.status(500).json({ error: 'Failed to delete application.' });
+      return res.json({ deletedId });
+    } catch (err) {
+      return handleDatabaseError(res, err);
     }
   });
 
@@ -543,42 +413,13 @@ async function startServer() {
     }
 
     try {
-      const supabase = createSupabaseUserClient(req.accessToken!);
-      const { data: existing, error: fetchError } = await supabase
-        .from('applications')
-        .select('id, launch_count')
-        .eq('id', idResult.data)
-        .eq('user_id', req.authUser!.id)
-        .maybeSingle();
-
-      if (fetchError) {
-        return handleDatabaseError(res, fetchError);
-      }
-
-      if (!existing) {
+      const launched = await launchRdsApp(req.authUser!.id, idResult.data);
+      if (!launched) {
         return res.status(404).json({ error: 'Application not found.' });
       }
-
-      const nextCount = (typeof existing.launch_count === 'number' ? existing.launch_count : 0) + 1;
-      const { data: updated, error: updateError } = await supabase
-        .from('applications')
-        .update({
-          launch_count: nextCount,
-          last_launched_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', idResult.data)
-        .eq('user_id', req.authUser!.id)
-        .select('*')
-        .single();
-
-      if (updateError || !updated) {
-        return handleDatabaseError(res, updateError);
-      }
-
-      return res.json({ app: mapAppRow(updated as ApplicationRow) });
-    } catch {
-      return res.status(500).json({ error: 'Failed to record launch.' });
+      return res.json({ app: launched });
+    } catch (err) {
+      return handleDatabaseError(res, err);
     }
   });
 

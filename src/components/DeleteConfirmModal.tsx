@@ -56,7 +56,7 @@ export function DeleteConfirmModal({
               Remove {app.name}?
             </h2>
             <p className="mt-1 text-sm text-slate-400">
-              This removes the launcher card and its launch count from your Supabase directory.
+              This removes the launcher card and its launch count from your AWS RDS directory.
             </p>
           </div>
         </div>

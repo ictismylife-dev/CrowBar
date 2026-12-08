@@ -3,9 +3,18 @@ import { useEffect, useState } from 'react';
 
 const SQL_SCHEMA = `create extension if not exists "pgcrypto";
 
+create table if not exists public.users (
+  id uuid primary key default gen_random_uuid(),
+  email text not null unique,
+  full_name text not null,
+  password_hash text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 create table if not exists public.applications (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users(id) on delete cascade,
+  user_id uuid not null references public.users(id) on delete cascade,
   name text not null,
   url text not null,
   category text not null default 'General',
@@ -17,30 +26,9 @@ create table if not exists public.applications (
   updated_at timestamptz not null default now()
 );
 
-alter table public.applications enable row level security;
-
-drop policy if exists "Users can view own applications" on public.applications;
-create policy "Users can view own applications"
-  on public.applications for select
-  using (auth.uid() = user_id);
-
-drop policy if exists "Users can insert own applications" on public.applications;
-create policy "Users can insert own applications"
-  on public.applications for insert
-  with check (auth.uid() = user_id);
-
-drop policy if exists "Users can update own applications" on public.applications;
-create policy "Users can update own applications"
-  on public.applications for update
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
-
-drop policy if exists "Users can delete own applications" on public.applications;
-create policy "Users can delete own applications"
-  on public.applications for delete
-  using (auth.uid() = user_id);
-
-create index if not exists idx_applications_user_id on public.applications(user_id);`;
+create index if not exists idx_users_email on public.users (lower(email));
+create index if not exists idx_applications_user_id on public.applications (user_id);
+create index if not exists idx_applications_user_created on public.applications (user_id, created_at desc);`;
 
 export function SchemaModal({
   open,
@@ -87,11 +75,14 @@ export function SchemaModal({
         <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] pb-4">
           <div>
             <h2 id="schema-modal-title" className="text-lg font-semibold text-slate-100">
-              Supabase PostgreSQL Table Schema
+              AWS RDS PostgreSQL Schema
             </h2>
             <p className="mt-1 text-sm text-slate-400">
-              Paste and run this SQL once in your Supabase SQL Editor to create the{' '}
-              <span className="font-mono text-slate-200">public.applications</span> table with Row-Level Security.
+              Run this SQL once against your AWS RDS PostgreSQL instance (or execute{' '}
+              <span className="font-mono text-slate-200">rds/schema.sql</span> via{' '}
+              <span className="font-mono text-slate-200">psql</span>) to create{' '}
+              <span className="font-mono text-slate-200">public.users</span> and{' '}
+              <span className="font-mono text-slate-200">public.applications</span>.
             </p>
           </div>
           <button
@@ -112,8 +103,10 @@ export function SchemaModal({
 
         <div className="mt-5 flex items-center justify-between gap-4">
           <p className="text-xs text-slate-400">
-            Configure <span className="font-mono text-slate-200">SUPABASE_URL</span> and{' '}
-            <span className="font-mono text-slate-200">SUPABASE_ANON_KEY</span> in AI Studio Secrets.
+            Configure <span className="font-mono text-slate-200">RDS_HOST</span>,{' '}
+            <span className="font-mono text-slate-200">RDS_USER</span>, and{' '}
+            <span className="font-mono text-slate-200">RDS_REGION</span> (IAM auth) or{' '}
+            <span className="font-mono text-slate-200">RDS_PASSWORD</span> in server Secrets.
           </p>
           <div className="flex items-center gap-3 shrink-0">
             <button

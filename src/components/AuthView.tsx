@@ -38,7 +38,7 @@ export function AuthView({
   const [pocSubmitting, setPocSubmitting] = useState(false);
   const [pocError, setPocError] = useState<string | null>(null);
 
-  const supabaseConfigured = configStatus?.configured ?? null;
+  const rdsConfigured = configStatus?.configured ?? null;
 
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
@@ -217,7 +217,7 @@ export function AuthView({
               Every web app and internal tool, one keystroke away.
             </h1>
             <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-300">
-              Organize dashboards, repositories, consoles, and utilities in a personal directory synced to your Supabase database.
+              Organize dashboards, repositories, consoles, and utilities in a personal directory backed by AWS RDS PostgreSQL.
             </p>
           </div>
         </section>
@@ -230,22 +230,25 @@ export function AuthView({
                 CrowBar Application Launcher
               </h1>
               <p className="mt-1.5 text-sm text-slate-400">
-                Sign in or create an account to access your Supabase application directory.
+                Sign in or create an account to access your AWS RDS application directory.
               </p>
             </div>
 
-            {supabaseConfigured === false && (
+            {rdsConfigured === false && (
               <div className="mb-6 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-100">
                 <div className="flex items-start gap-3">
                   <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
                   <div>
                     <p className="font-semibold text-amber-300">
-                      Supabase Secrets Required
+                      AWS RDS Configuration Required
                     </p>
                     <p className="mt-1 text-xs leading-relaxed text-amber-100/90">
-                      Add <span className="font-mono text-white">SUPABASE_URL</span> and{' '}
-                      <span className="font-mono text-white">SUPABASE_ANON_KEY</span> in AI Studio Secrets (or{' '}
-                      <span className="font-mono text-white">VITE_SUPABASE_*</span> for GitHub Pages), then run the table schema in your Supabase SQL Editor.
+                      Set <span className="font-mono text-white">RDS_HOST</span>,{' '}
+                      <span className="font-mono text-white">RDS_DATABASE</span>,{' '}
+                      <span className="font-mono text-white">RDS_USER</span>, and either{' '}
+                      <span className="font-mono text-white">RDS_AUTH_MODE=iam</span> +{' '}
+                      <span className="font-mono text-white">RDS_REGION</span> (with AWS credentials/IAM role) or{' '}
+                      <span className="font-mono text-white">RDS_PASSWORD</span> in server Secrets, then run the schema SQL.
                     </p>
                     <button
                       type="button"
@@ -293,7 +296,7 @@ export function AuthView({
                 <p className="mt-1 text-sm text-slate-400">
                   {mode === 'login'
                     ? 'Enter your credentials to open your workspace.'
-                    : 'Register with Supabase Auth to persist your custom apps.'}
+                    : 'Register an account stored in AWS RDS PostgreSQL.'}
                 </p>
               </div>
 
@@ -401,7 +404,7 @@ export function AuthView({
                       PoC Testing Account Setup
                     </h3>
                     <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                      Set a temporary PoC admin password to test the launcher immediately before connecting Supabase.
+                      Set a temporary PoC admin password to test the launcher immediately before connecting AWS RDS.
                     </p>
                   </div>
                 </div>
