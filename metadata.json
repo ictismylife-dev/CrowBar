@@ -1,0 +1,6 @@
+{
+  "name": "CrowBar",
+  "description": "A precision dark workbench application launcher with user registration, login, and Supabase persistence.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
