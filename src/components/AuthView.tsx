@@ -1,27 +1,43 @@
-import { AlertCircle, CheckCircle2, Eye, EyeOff, KeyRound, Loader2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Eye, EyeOff, KeyRound, Loader2, Shield } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { loginAccount, registerAccount, type AuthResponse } from '../lib/api.ts';
+import {
+  claimPocAdminAccount,
+  loginAccount,
+  registerAccount,
+  type AuthResponse,
+  type ConfigStatusResponse,
+} from '../lib/api.ts';
 
 type AuthMode = 'login' | 'register';
 
 export function AuthView({
-  supabaseConfigured,
+  configStatus,
+  onConfigRefresh,
   onAuthenticated,
   onOpenSchema,
 }: {
-  supabaseConfigured: boolean | null;
+  configStatus: ConfigStatusResponse | null;
+  onConfigRefresh: () => void;
   onAuthenticated: (auth: AuthResponse) => void;
   onOpenSchema: () => void;
 }) {
   const [mode, setMode] = useState<AuthMode>('login');
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [imageFailed, setImageFailed] = useState(false);
+
+  const [pocUsername, setPocUsername] = useState('admin');
+  const [pocPassword, setPocPassword] = useState('');
+  const [showPocPassword, setShowPocPassword] = useState(false);
+  const [pocSubmitting, setPocSubmitting] = useState(false);
+  const [pocError, setPocError] = useState<string | null>(null);
+
+  const supabaseConfigured = configStatus?.configured ?? null;
 
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
@@ -34,13 +50,17 @@ export function AuthView({
     setError(null);
     setNotice(null);
 
-    const trimmedEmail = email.trim();
-    if (!trimmedEmail || !trimmedEmail.includes('@')) {
-      setError('Enter a valid email address.');
+    const trimmedIdentifier = identifier.trim();
+    if (!trimmedIdentifier) {
+      setError(mode === 'register' ? 'Enter a valid email address.' : 'Enter your email or username.');
       return;
     }
 
     if (mode === 'register') {
+      if (!trimmedIdentifier.includes('@')) {
+        setError('Enter a valid email address.');
+        return;
+      }
       if (fullName.trim().length < 2) {
         setError('Enter your full name (at least 2 characters).');
         return;
@@ -59,7 +79,7 @@ export function AuthView({
       if (mode === 'register') {
         const result = await registerAccount({
           fullName: fullName.trim(),
-          email: trimmedEmail,
+          email: trimmedIdentifier,
           password,
         });
         if (result.requiresEmailConfirmation || !result.accessToken) {
@@ -74,7 +94,7 @@ export function AuthView({
         }
       } else {
         const result = await loginAccount({
-          email: trimmedEmail,
+          identifier: trimmedIdentifier,
           password,
         });
         onAuthenticated(result);
@@ -83,6 +103,36 @@ export function AuthView({
       setError(err instanceof Error ? err.message : 'Authentication failed.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handlePocSetup = async (e: FormEvent) => {
+    e.preventDefault();
+    setPocError(null);
+
+    const trimmedUser = pocUsername.trim();
+    if (trimmedUser.length < 2) {
+      setPocError('Username must be at least 2 characters.');
+      return;
+    }
+    if (pocPassword.length < 4) {
+      setPocError('Choose a password with at least 4 characters.');
+      return;
+    }
+
+    setPocSubmitting(true);
+    try {
+      const result = await claimPocAdminAccount({
+        username: trimmedUser,
+        password: pocPassword,
+      });
+      onConfigRefresh();
+      onAuthenticated(result);
+    } catch (err) {
+      setPocError(err instanceof Error ? err.message : 'Unable to initialize PoC admin.');
+      onConfigRefresh();
+    } finally {
+      setPocSubmitting(false);
     }
   };
 
@@ -284,16 +334,16 @@ export function AuthView({
                 )}
 
                 <div>
-                  <label htmlFor="auth-email" className="block text-sm font-medium text-slate-200">
-                    Email Address
+                  <label htmlFor="auth-identifier" className="block text-sm font-medium text-slate-200">
+                    {mode === 'login' ? 'Email or Username' : 'Email Address'}
                   </label>
                   <input
-                    id="auth-email"
-                    type="email"
-                    autoComplete="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="alex@company.com"
+                    id="auth-identifier"
+                    type={mode === 'login' ? 'text' : 'email'}
+                    autoComplete={mode === 'login' ? 'username' : 'email'}
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.target.value)}
+                    placeholder={mode === 'login' ? 'alex@company.com or admin' : 'alex@company.com'}
                     className="mt-1.5 h-11 w-full rounded-lg border border-white/[0.1] bg-[#0B0E14] px-3.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-amber-500 focus:outline-none"
                   />
                 </div>
@@ -331,8 +381,89 @@ export function AuthView({
                   {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                   <span>{mode === 'login' ? 'Sign In' : 'Create Account'}</span>
                 </button>
+
+                {mode === 'login' && configStatus?.pocReady && !configStatus?.pocClaimable && (
+                  <p className="pt-1 text-center text-xs text-slate-400">
+                    PoC testing active — sign in with your PoC admin username and password.
+                  </p>
+                )}
               </form>
             </div>
+
+            {configStatus?.pocClaimable && (
+              <div className="mt-5 rounded-xl border border-white/[0.08] bg-[#141A23] p-5">
+                <div className="flex items-start gap-3">
+                  <Shield className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-100">
+                      PoC Testing Account Setup
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                      Set a temporary PoC admin password to test the launcher immediately before connecting Supabase.
+                    </p>
+                  </div>
+                </div>
+
+                <form onSubmit={handlePocSetup} className="mt-4 space-y-3">
+                  {pocError && (
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200"
+                    >
+                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-400" aria-hidden="true" />
+                      <span>{pocError}</span>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="poc-username" className="block text-xs font-medium text-slate-300">
+                        PoC Username
+                      </label>
+                      <input
+                        id="poc-username"
+                        type="text"
+                        value={pocUsername}
+                        onChange={(e) => setPocUsername(e.target.value)}
+                        className="mt-1 h-10 w-full rounded-lg border border-white/[0.1] bg-[#0B0E14] px-3 text-sm text-slate-100 focus:border-amber-500 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="poc-password" className="block text-xs font-medium text-slate-300">
+                        PoC Password
+                      </label>
+                      <div className="relative mt-1">
+                        <input
+                          id="poc-password"
+                          type={showPocPassword ? 'text' : 'password'}
+                          value={pocPassword}
+                          onChange={(e) => setPocPassword(e.target.value)}
+                          placeholder="Set test password"
+                          className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#0B0E14] pl-3 pr-9 text-sm text-slate-100 placeholder:text-slate-500 focus:border-amber-500 focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPocPassword((prev) => !prev)}
+                          aria-label={showPocPassword ? 'Hide PoC password' : 'Show PoC password'}
+                          className="absolute right-1 top-0.5 flex h-9 w-8 items-center justify-center rounded text-slate-400 hover:text-slate-200"
+                        >
+                          {showPocPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={pocSubmitting}
+                    className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/15 px-4 text-xs font-semibold text-amber-300 transition-colors duration-150 hover:bg-amber-500/25 disabled:opacity-60"
+                  >
+                    {pocSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+                    <span>Claim PoC Account & Enter</span>
+                  </button>
+                </form>
+              </div>
+            )}
           </div>
         </section>
       </main>

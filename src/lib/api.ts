@@ -50,8 +50,21 @@ async function requestJson<T>(
   return payload as T;
 }
 
+export interface ConfigStatusResponse {
+  configured: boolean;
+  pocClaimable: boolean;
+  pocReady: boolean;
+}
+
 export function getConfigStatus() {
-  return requestJson<{ configured: boolean }>('/api/config/status');
+  return requestJson<ConfigStatusResponse>('/api/config/status');
+}
+
+export function claimPocAdminAccount(data: { username: string; password: string }) {
+  return requestJson<AuthResponse>('/api/auth/poc-setup', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
 }
 
 export function registerAccount(data: { fullName: string; email: string; password: string }) {
@@ -61,7 +74,7 @@ export function registerAccount(data: { fullName: string; email: string; passwor
   });
 }
 
-export function loginAccount(data: { email: string; password: string }) {
+export function loginAccount(data: { identifier: string; password: string }) {
   return requestJson<AuthResponse>('/api/auth/login', {
     method: 'POST',
     body: JSON.stringify(data),

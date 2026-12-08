@@ -23,9 +23,27 @@ export const registerSchema = z.object({
     .max(128, 'Password must be 128 characters or fewer'),
 });
 
-export const loginSchema = z.object({
-  email: z.string().trim().email('Please enter a valid email address').max(160),
-  password: z.string().min(1, 'Password is required').max(128),
+export const loginSchema = z
+  .object({
+    identifier: z.string().trim().min(1, 'Email or username is required').max(160).optional(),
+    email: z.string().trim().min(1, 'Email or username is required').max(160).optional(),
+    password: z.string().min(1, 'Password is required').max(128),
+  })
+  .refine((data) => Boolean(data.identifier || data.email), {
+    message: 'Email or username is required',
+  });
+
+export const pocSetupSchema = z.object({
+  username: z
+    .string()
+    .trim()
+    .min(2, 'Username must be at least 2 characters')
+    .max(60, 'Username must be 60 characters or fewer')
+    .regex(/^[a-zA-Z0-9._-]+$/, 'Username can contain only letters, numbers, dots, underscores, and hyphens'),
+  password: z
+    .string()
+    .min(4, 'Password must be at least 4 characters')
+    .max(128, 'Password must be 128 characters or fewer'),
 });
 
 export const refreshSchema = z.object({

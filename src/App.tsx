@@ -15,6 +15,7 @@ import {
   refreshAuthSession,
   updateApp,
   type AuthResponse,
+  type ConfigStatusResponse,
 } from './lib/api.ts';
 import type { AppInputPayload, AuthUser, LauncherApp } from './shared/types.ts';
 
@@ -25,7 +26,7 @@ interface SessionState {
 }
 
 export default function App() {
-  const [supabaseConfigured, setSupabaseConfigured] = useState<boolean | null>(null);
+  const [configStatus, setConfigStatus] = useState<ConfigStatusResponse | null>(null);
   // Keep auth tokens strictly in React memory (never localStorage/sessionStorage)
   const [session, setSession] = useState<SessionState | null>(null);
   const sessionRef = useRef<SessionState | null>(null);
@@ -53,11 +54,15 @@ export default function App() {
     }, 2600);
   }, []);
 
-  useEffect(() => {
+  const refreshConfigStatus = useCallback(() => {
     getConfigStatus()
-      .then((res) => setSupabaseConfigured(res.configured))
-      .catch(() => setSupabaseConfigured(null));
+      .then((res) => setConfigStatus(res))
+      .catch(() => setConfigStatus(null));
   }, []);
+
+  useEffect(() => {
+    refreshConfigStatus();
+  }, [refreshConfigStatus]);
 
   const withFreshToken = useCallback(
     async <T,>(operation: (token: string) => Promise<T>): Promise<T> => {
@@ -214,7 +219,8 @@ export default function App() {
         />
       ) : (
         <AuthView
-          supabaseConfigured={supabaseConfigured}
+          configStatus={configStatus}
+          onConfigRefresh={refreshConfigStatus}
           onAuthenticated={handleAuthenticated}
           onOpenSchema={() => setSchemaModalOpen(true)}
         />

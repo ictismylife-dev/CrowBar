@@ -6,6 +6,20 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import type { User } from '@supabase/supabase-js';
 import {
+  claimPocAdmin,
+  createPocApp,
+  deletePocApp,
+  getPocEnvCredentials,
+  hasClaimedPocAdmin,
+  isPocAdminClaimable,
+  launchPocApp,
+  listPocApps,
+  revokePocToken,
+  updatePocApp,
+  verifyPocLogin,
+  verifyPocToken,
+} from './src/server/poc-auth.ts';
+import {
   createSupabaseAuthClient,
   createSupabaseUserClient,
   isSupabaseConfigured,
@@ -14,6 +28,7 @@ import {
   appInputSchema,
   appUpdateSchema,
   loginSchema,
+  pocSetupSchema,
   refreshSchema,
   registerSchema,
   uuidParamSchema,
@@ -26,6 +41,7 @@ const __dirname = path.dirname(__filename);
 interface AuthenticatedRequest extends Request {
   authUser?: AuthUser;
   accessToken?: string;
+  isPocSession?: boolean;
 }
 
 interface ApplicationRow {
@@ -104,10 +120,6 @@ function handleDatabaseError(res: Response, error: { code?: string; message?: st
 }
 
 async function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
-  if (!handleSupabaseConfigGuard(res)) {
-    return;
-  }
-
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer ')) {
     return res.status(401).json({ error: 'Authentication required.' });
@@ -118,6 +130,18 @@ async function requireAuth(req: AuthenticatedRequest, res: Response, next: NextF
     return res.status(401).json({ error: 'Authentication required.' });
   }
 
+  const pocUser = verifyPocToken(token);
+  if (pocUser) {
+    req.authUser = pocUser;
+    req.accessToken = token;
+    req.isPocSession = true;
+    return next();
+  }
+
+  if (!handleSupabaseConfigGuard(res)) {
+    return;
+  }
+
   try {
     const supabase = createSupabaseAuthClient();
     const { data, error } = await supabase.auth.getUser(token);
@@ -126,6 +150,7 @@ async function requireAuth(req: AuthenticatedRequest, res: Response, next: NextF
     }
     req.authUser = mapAuthUser(data.user);
     req.accessToken = token;
+    req.isPocSession = false;
     next();
   } catch {
     return res.status(401).json({ error: 'Unable to verify session.' });
@@ -140,7 +165,38 @@ async function startServer() {
 
   // Configuration status check (never exposes secrets)
   app.get('/api/config/status', (_req: Request, res: Response) => {
-    res.json({ configured: isSupabaseConfigured() });
+    res.json({
+      configured: isSupabaseConfigured(),
+      pocClaimable: isPocAdminClaimable(),
+      pocReady: getPocEnvCredentials() !== null || hasClaimedPocAdmin(),
+    });
+  });
+
+  // One-time bootstrap for PoC admin testing credentials when env secret is unset
+  app.post('/api/auth/poc-setup', (req: Request, res: Response) => {
+    if (!isPocAdminClaimable()) {
+      return res.status(409).json({
+        error: 'PoC admin credentials are already configured.',
+      });
+    }
+
+    const parsed = pocSetupSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: parsed.error.issues[0]?.message ?? 'Invalid PoC setup credentials.',
+      });
+    }
+
+    try {
+      const result = claimPocAdmin(parsed.data.username, parsed.data.password);
+      return res.status(201).json({
+        user: result.user,
+        accessToken: result.accessToken,
+        refreshToken: null,
+      });
+    } catch {
+      return res.status(409).json({ error: 'PoC admin credentials are already configured.' });
+    }
   });
 
   // Register account via Supabase Auth
@@ -200,12 +256,8 @@ async function startServer() {
     }
   });
 
-  // Login via Supabase Auth
+  // Login via PoC admin credentials or Supabase Auth
   app.post('/api/auth/login', async (req: Request, res: Response) => {
-    if (!handleSupabaseConfigGuard(res)) {
-      return;
-    }
-
     const parsed = loginSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({
@@ -213,11 +265,36 @@ async function startServer() {
       });
     }
 
-    const { email, password } = parsed.data;
+    const identifier = (parsed.data.identifier ?? parsed.data.email ?? '').trim();
+    const { password } = parsed.data;
+
+    const pocSession = verifyPocLogin(identifier, password);
+    if (pocSession) {
+      return res.json({
+        user: pocSession.user,
+        accessToken: pocSession.accessToken,
+        refreshToken: null,
+      });
+    }
+
+    if (!isSupabaseConfigured()) {
+      return res.status(401).json({
+        error: isPocAdminClaimable()
+          ? 'Claim your PoC admin password first or configure Supabase Secrets.'
+          : 'Invalid username or password.',
+      });
+    }
+
+    if (!identifier.includes('@')) {
+      return res.status(401).json({ error: 'Invalid username or password.' });
+    }
 
     try {
       const supabase = createSupabaseAuthClient();
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: identifier,
+        password,
+      });
 
       if (error || !data.session || !data.user) {
         return res.status(401).json({
@@ -269,9 +346,11 @@ async function startServer() {
   // Logout
   app.post('/api/auth/logout', async (req: AuthenticatedRequest, res: Response) => {
     const header = req.headers.authorization;
-    if (isSupabaseConfigured() && header?.startsWith('Bearer ')) {
+    if (header?.startsWith('Bearer ')) {
       const token = header.slice('Bearer '.length).trim();
-      if (token) {
+      if (token.startsWith('poc.')) {
+        revokePocToken(token);
+      } else if (isSupabaseConfigured() && token) {
         try {
           const supabase = createSupabaseUserClient(token);
           await supabase.auth.signOut();
@@ -290,6 +369,10 @@ async function startServer() {
 
   // List authenticated user's applications
   app.get('/api/apps', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    if (req.isPocSession) {
+      return res.json({ apps: listPocApps() });
+    }
+
     try {
       const supabase = createSupabaseUserClient(req.accessToken!);
       const { data, error } = await supabase
@@ -319,6 +402,11 @@ async function startServer() {
     }
 
     const { name, url, category, description, iconKey } = parsed.data;
+
+    if (req.isPocSession) {
+      const created = createPocApp({ name, url, category, description, iconKey });
+      return res.status(201).json({ app: created });
+    }
 
     try {
       const supabase = createSupabaseUserClient(req.accessToken!);
@@ -357,6 +445,14 @@ async function startServer() {
       return res.status(400).json({
         error: parsed.error.issues[0]?.message ?? 'Invalid update payload.',
       });
+    }
+
+    if (req.isPocSession) {
+      const updated = updatePocApp(idResult.data, parsed.data);
+      if (!updated) {
+        return res.status(404).json({ error: 'Application not found.' });
+      }
+      return res.json({ app: updated });
     }
 
     const updates: Record<string, unknown> = {
@@ -399,6 +495,14 @@ async function startServer() {
       return res.status(400).json({ error: 'Invalid application identifier.' });
     }
 
+    if (req.isPocSession) {
+      const deleted = deletePocApp(idResult.data);
+      if (!deleted) {
+        return res.status(404).json({ error: 'Application not found.' });
+      }
+      return res.json({ deletedId: idResult.data });
+    }
+
     try {
       const supabase = createSupabaseUserClient(req.accessToken!);
       const { data, error } = await supabase
@@ -428,6 +532,14 @@ async function startServer() {
     const idResult = uuidParamSchema.safeParse(req.params.id);
     if (!idResult.success) {
       return res.status(400).json({ error: 'Invalid application identifier.' });
+    }
+
+    if (req.isPocSession) {
+      const launched = launchPocApp(idResult.data);
+      if (!launched) {
+        return res.status(404).json({ error: 'Application not found.' });
+      }
+      return res.json({ app: launched });
     }
 
     try {
