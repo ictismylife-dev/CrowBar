@@ -19,9 +19,9 @@ CrowBar is a web application and internal tool launcher with account registratio
 
 ---
 
-## AWS RDS / Aurora Setup
+## AWS RDS Setup
 
-1. Create a PostgreSQL instance or Aurora PostgreSQL cluster in **AWS RDS** and ensure your server's IP/security group can reach port `5432`.
+1. Ensure the PostgreSQL instance in **AWS RDS** allows your server's IP/security group to reach port `5432`.
 2. Apply the schema in [`rds/schema.sql`](rds/schema.sql):
    ```bash
    psql "host=<RDS_HOST> port=5432 dbname=<RDS_DATABASE> user=<RDS_USER> sslmode=require" -f rds/schema.sql
@@ -30,11 +30,11 @@ CrowBar is a web application and internal tool launcher with account registratio
 3. Configure your server environment variables (see `.env.example`):
 
    **Option A — AWS RDS IAM Database Authentication (pre-configured default):**
-   CrowBar defaults to your Aurora PostgreSQL cluster (`eu-north-1`, `crowbar.cluster-ch8m6ay60680.eu-north-1.rds.amazonaws.com`, port `5432`, database `postgres`, user `crowbar_db`, SSL enabled with `rejectUnauthorized: false`) and allows overriding any value via environment variables:
+   CrowBar defaults to your RDS PostgreSQL instance (`eu-north-1`, `crowbar-instance-1.ch8m6ay60680.eu-north-1.rds.amazonaws.com`, port `5432`, database `postgres`, user `crowbar_db`, SSL enabled with `rejectUnauthorized: false`) and allows overriding any value via environment variables:
    ```env
    RDS_AUTH_MODE="iam"
    RDS_REGION="eu-north-1"
-   RDS_HOST="crowbar.cluster-ch8m6ay60680.eu-north-1.rds.amazonaws.com"
+   RDS_HOST="crowbar-instance-1.ch8m6ay60680.eu-north-1.rds.amazonaws.com"
    RDS_PORT="5432"
    RDS_DATABASE="postgres"
    RDS_USER="crowbar_db"
@@ -43,6 +43,7 @@ CrowBar is a web application and internal tool launcher with account registratio
    AWS_REGION="eu-north-1"
    AWS_ACCESS_KEY_ID="your-access-key-id"
    AWS_SECRET_ACCESS_KEY="your-secret-access-key"
+   SESSION_SECRET="a-long-random-secret"
    ```
    CrowBar uses `@aws-sdk/rds-signer` with a per-connection async password provider on `pg.Pool`, automatically generating a fresh 15-minute IAM auth token for every new database connection. Test connectivity anytime with `bun run db:check`.
 

@@ -4,7 +4,7 @@ import { Pool, type PoolConfig } from 'pg';
 export type RdsAuthMode = 'iam' | 'password';
 
 export const DEFAULT_RDS_REGION = 'eu-north-1';
-export const DEFAULT_RDS_HOST = 'crowbar.cluster-ch8m6ay60680.eu-north-1.rds.amazonaws.com';
+export const DEFAULT_RDS_HOST = 'crowbar-instance-1.ch8m6ay60680.eu-north-1.rds.amazonaws.com';
 export const DEFAULT_RDS_PORT = 5432;
 export const DEFAULT_RDS_DATABASE = 'postgres';
 export const DEFAULT_RDS_USER = 'crowbar_db';
